@@ -116,7 +116,12 @@ public final class PvpCheck {
                     "Opening kits distinct; round two swaps them");
             drawn.addAll(kits);
         }
-        check(drawn.size() == PvpClass.values().length, "All classes reachable");
+        check(drawn.size() == PvpClass.standard().size(), "All classic classes reachable");
+        Set<PvpClass> drawnExpanded = new HashSet<>();
+        for (int i = 0; i < 1500; i++) drawnExpanded.add(PvpClass.random(random, true));
+        check(
+                drawnExpanded.size() == PvpClass.values().length,
+                "All expanded classes reachable in Group PvP+");
         arenaChecks();
         System.out.println(
                 "Party PvP: round robin 2–12, BO3, forfeits, standings/ties, class draws, arena"

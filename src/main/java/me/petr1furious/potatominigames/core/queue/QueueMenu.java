@@ -65,6 +65,7 @@ public final class QueueMenu implements Listener {
                             NamedTextColor.RED,
                             List.of(
                                     "pvp_ffa",
+                                    "pvp_ffa_plus",
                                     "sumo_ffa",
                                     "arms_race",
                                     "one_shot",
@@ -775,10 +776,11 @@ public final class QueueMenu implements Listener {
                                                     I18n.tr("core.menu.party.group_hint")
                                                             .color(NamedTextColor.GRAY))),
                             clicker -> {}));
+            int start = group.modes().size() > 7 ? row + 1 : row + 2;
             for (int index = 0; index < group.modes().size(); index++) {
                 QueueService.Queue queue = available.get(group.modes().get(index));
                 if (queue != null)
-                    holder.entries.put(row + 2 + index, partyEntry(queue, group.key()));
+                    holder.entries.put(start + index, partyEntry(queue, group.key()));
             }
         }
         int footer = holder.inventory.getSize() - 9;

@@ -30,7 +30,7 @@ public record PvpDuelKits(int classA, int classB, UUID playerA, UUID playerB) {
     }
 
     public static int classCount() {
-        return PvpClass.values().length;
+        return PvpClass.standard().size();
     }
 
     public static Component label(int number) {
@@ -40,7 +40,7 @@ public record PvpDuelKits(int classA, int classB, UUID playerA, UUID playerB) {
                 : I18n.tr(
                         "party.duels.duel.numbered_class",
                         number,
-                        PvpClass.values()[number - 1].title);
+                        PvpClass.standard().get(number - 1).title);
     }
 
     public static List<Component> classList() {
@@ -78,7 +78,7 @@ public record PvpDuelKits(int classA, int classB, UUID playerA, UUID playerB) {
     }
 
     private static PvpClass resolve(int number, Random random) {
-        return number == -1 ? PvpClass.random(random) : PvpClass.values()[number - 1];
+        return number == -1 ? PvpClass.random(random) : PvpClass.standard().get(number - 1);
     }
 
     List<PvpClass> opening(DuelTournament.Pair pair, Random random) {

@@ -29,6 +29,7 @@ public final class PvpClassesCheck {
         harpoonChecks();
         thunderChecks();
         demolitionistChecks();
+        expandedChecks();
         System.out.println(
                 "PvP classes: "
                         + PvpClass.values().length
@@ -751,9 +752,13 @@ public final class PvpClassesCheck {
     }
 
     private static void randomEligibility() {
-        PvpClass[] classes = PvpClass.values();
-        int n = classes.length;
-        check(n == 15, "Demolitionist joins the existing fourteen classes");
+        List<PvpClass> standard = PvpClass.standard();
+        int n = standard.size();
+        check(n == 15, "Standard PvP keeps the exact fifteen classic classes");
+        List<PvpClass> expandedPool = PvpClass.pool(true);
+        check(
+                expandedPool.size() == 27 && expandedPool.containsAll(standard),
+                "Group PvP+ contains all fifteen classic classes plus twelve new classes");
         int[][] pairs = new int[n][n];
         for (int first = 0; first < n; first++)
             for (int second = 0; second < n - 1; second++) {
@@ -782,6 +787,88 @@ public final class PvpClassesCheck {
                 check(
                         pairs[a][b] == (a == b ? 0 : 1),
                         "Every distinct matchup has equal probability");
+    }
+
+    private static void expandedChecks() {
+        PvpExpandedCombat extra = new PvpExpandedCombat();
+        UUID a = new UUID(0, 10), b = new UUID(0, 11);
+        check(
+                PvpExpandedCombat.rewindHealth(10, 18, 20) == 16
+                        && PvpExpandedCombat.rewindHealth(16, 10, 20) == 16
+                        && PvpExpandedCombat.rewindHealth(18, 20, 20) == 20,
+                "Chronomancer rewind restores up to three lost hearts without hurting or"
+                        + " overhealing");
+        Location p0 = new Location(null, 0, 81, 0), p4 = new Location(null, 4, 81, 0);
+        extra.recordHistory(a, p0, 20, 1);
+        check(extra.rewindTarget(a, 2) == null, "Rewind requires at least two seconds of history");
+        extra.recordHistory(a, p4, 14, 5);
+        check(
+                extra.rewindTarget(a, 5).location().getX() == 0,
+                "Rewind selects the snapshot closest to four seconds ago");
+        check(
+                extra.witherProc(a, 0) && !extra.witherProc(a, 5) && extra.witherProc(a, 6),
+                "Necromancer wither respects its six-second cooldown");
+        check(
+                extra.hookReady(a, 100, false)
+                        && !extra.hookReady(a, 179, false)
+                        && extra.hookReady(a, 180, true)
+                        && !extra.hookReady(a, 279, true)
+                        && extra.hookReady(a, 280, false),
+                "Grappler hook enforces separate block-zip and enemy-yank cooldowns");
+        Vector zip = PvpExpandedCombat.zipVelocity(new Vector(0, 81, 0), new Vector(10, 84, 0));
+        Vector yank = PvpExpandedCombat.yankVelocity(new Vector(8, 81, 0), new Vector(0, 81, 0));
+        check(
+                zip.getX() > 0 && zip.getY() >= .3 && yank.getX() < 0 && yank.getY() > 0,
+                "Grappler zip pulls forward/up and yank pulls enemy toward caster");
+        check(
+                PvpExpandedCombat.slamDamage(0) == 7
+                        && PvpExpandedCombat.slamDamage(1.5) == 7
+                        && PvpExpandedCombat.slamDamage(5) == 3
+                        && PvpExpandedCombat.slamDamage(5.1) == 0,
+                "Juggernaut seismic slam damage falls off cleanly across radius 5");
+        check(
+                extra.vampireLeech(a, 0) && !extra.vampireLeech(a, 49) && extra.vampireLeech(a, 50),
+                "Vampire leech respects its 2.5-second tick cooldown");
+        check(
+                !extra.vampireExecute(a, 0, 12)
+                        && extra.vampireExecute(a, 0, 10)
+                        && !extra.vampireExecute(a, 3, 6)
+                        && extra.vampireExecute(a, 4, 6),
+                "Vampire execute triggers only at half health or lower on a four-second cooldown");
+        check(
+                extra.spiderVenom(a, 0) && !extra.spiderVenom(a, 5) && extra.spiderVenom(a, 6),
+                "Spider venom respects its six-second cooldown");
+        extra.markPearlTeleport(a, 200);
+        check(
+                extra.hasPearlGrace(a, 200)
+                        && extra.hasPearlGrace(a, 202)
+                        && !extra.hasPearlGrace(a, 203),
+                "Voidwalker pearl grace cancels only immediate landing damage");
+        check(
+                !extra.samuraiCombo(a, 10)
+                        && !extra.samuraiCombo(a, 40)
+                        && extra.samuraiCombo(a, 70)
+                        && !extra.samuraiCombo(a, 80)
+                        && !extra.samuraiCombo(a, 200),
+                "Samurai iaijutsu triggers on the third consecutive hit within five seconds");
+        check(
+                PvpExpandedCombat.railgunDamage(10) == 9
+                        && PvpExpandedCombat.railgunDamage(18) == 11,
+                "Sniper railgun rewards long-range shots past eighteen blocks");
+        check(
+                extra.druidBark(a, 0) && !extra.druidBark(a, 3) && extra.druidBark(a, 4),
+                "Druid living bark respects its four-second cooldown");
+        Vector pull = PvpExpandedCombat.vortexPull(new Vector(5, 81, 0), new Vector(0, 81, 0));
+        check(pull.getX() < 0 && Double.isFinite(pull.length()), "Graviton vortex pulls inward");
+        check(
+                extra.gamblerPassive(a, 0)
+                        && !extra.gamblerPassive(a, 2)
+                        && extra.gamblerPassive(a, 3)
+                        && extra.gamblerPassive(b, 0),
+                "Gambler loaded dice respects its per-player three-second cooldown");
+        extra.forget(a);
+        check(extra.rewindTarget(a, 10) == null, "Forget clears expanded per-player state");
+        extra.clear();
     }
 
     private static void combatRules() {

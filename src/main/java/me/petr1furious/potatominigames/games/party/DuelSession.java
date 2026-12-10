@@ -29,6 +29,7 @@ import org.bukkit.World;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.FishHook;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
@@ -104,6 +105,7 @@ final class DuelSession implements PartyRoundSession {
     private final boolean sumo;
     private final boolean freeForAll;
     private final boolean chooseKits;
+    private final boolean expandedClasses;
     private final PvpKitMenu kitMenu = new PvpKitMenu();
     private PvpKitChoices kitChoices;
     private final Component title;
@@ -113,6 +115,8 @@ final class DuelSession implements PartyRoundSession {
     private final ArenaProjectiles projectiles = new ArenaProjectiles();
     private final PvpCombat combat = new PvpCombat();
     private final PvpMounts mounts = new PvpMounts();
+    private final PvpMinions minions = new PvpMinions();
+    private final PvpExpandedCombat expanded = new PvpExpandedCombat();
     private final PvpHarpoon harpoon = new PvpHarpoon();
     private final PvpThunder thunder = new PvpThunder();
     private final PvpAirstrike airstrike = new PvpAirstrike();
@@ -173,7 +177,25 @@ final class DuelSession implements PartyRoundSession {
                 sumo,
                 PartyRoundContext.standalone(services),
                 freeForAll,
-                chooseKits);
+                chooseKits,
+                false);
+    }
+
+    DuelSession(
+            SessionServices services,
+            PartyConfig config,
+            boolean sumo,
+            boolean freeForAll,
+            boolean chooseKits,
+            boolean expandedClasses) {
+        this(
+                services,
+                config,
+                sumo,
+                PartyRoundContext.standalone(services),
+                freeForAll,
+                chooseKits,
+                expandedClasses);
     }
 
     DuelSession(
@@ -187,7 +209,7 @@ final class DuelSession implements PartyRoundSession {
             boolean sumo,
             PartyRoundContext context,
             boolean freeForAll) {
-        this(services, config, sumo, context, freeForAll, false);
+        this(services, config, sumo, context, freeForAll, false, false);
     }
 
     private DuelSession(
@@ -196,11 +218,15 @@ final class DuelSession implements PartyRoundSession {
             boolean sumo,
             PartyRoundContext context,
             boolean freeForAll,
-            boolean chooseKits) {
+            boolean chooseKits,
+            boolean expandedClasses) {
         if (chooseKits && (sumo || !freeForAll))
             throw new IllegalArgumentException("Kit selection requires group PvP");
+        if (expandedClasses && (sumo || !freeForAll))
+            throw new IllegalArgumentException("Expanded classes require group PvP");
         this.context = context;
         this.chooseKits = chooseKits;
+        this.expandedClasses = expandedClasses;
         this.freeForAll = freeForAll;
         this.ffa = context.embedded() || freeForAll;
         this.services = context.services();
@@ -208,15 +234,17 @@ final class DuelSession implements PartyRoundSession {
         this.sumo = sumo;
         title =
                 I18n.tr(
-                        chooseKits
-                                ? "party.rounds.mode.pvp_select"
-                                : freeForAll
-                                        ? sumo
-                                                ? "party.rounds.mode.sumo_ffa"
-                                                : "party.rounds.mode.pvp_ffa"
-                                        : sumo
-                                                ? "party.duels.sumo.title"
-                                                : "party.duels.pvp.title");
+                        expandedClasses
+                                ? "party.rounds.mode.pvp_ffa_plus"
+                                : chooseKits
+                                        ? "party.rounds.mode.pvp_select"
+                                        : freeForAll
+                                                ? sumo
+                                                        ? "party.rounds.mode.sumo_ffa"
+                                                        : "party.rounds.mode.pvp_ffa"
+                                                : sumo
+                                                        ? "party.duels.sumo.title"
+                                                        : "party.duels.pvp.title");
     }
 
     @Override
@@ -228,6 +256,8 @@ final class DuelSession implements PartyRoundSession {
                 for (Player p : services.participants().onlinePlayers()) kitMenu.close(p);
             countdownFreeze.releaseAll();
             mounts.clear();
+            minions.clear();
+            expanded.clear();
             harpoon.clear();
             thunder.clear();
             airstrike.clear();
@@ -383,6 +413,8 @@ final class DuelSession implements PartyRoundSession {
 
     private void spectator(Player p) {
         mounts.remove(p.getUniqueId());
+        minions.remove(p.getUniqueId());
+        expanded.forget(p.getUniqueId());
         harpoon.remove(p.getUniqueId());
         thunder.remove(p.getUniqueId());
         airstrike.remove(p.getUniqueId());
@@ -487,6 +519,8 @@ final class DuelSession implements PartyRoundSession {
         countdownFreeze.releaseAll();
         projectiles.clearAll();
         mounts.clear();
+        minions.clear();
+        expanded.clear();
         harpoon.clear();
         thunder.clear();
         airstrike.clear();
@@ -510,11 +544,11 @@ final class DuelSession implements PartyRoundSession {
         if (ffa) {
             fighters.addAll(names.keySet());
             if (!sumo && !chooseKits)
-                for (UUID id : fighters) kits.put(id, PvpClass.random(random));
+                for (UUID id : fighters) kits.put(id, PvpClass.random(random, expandedClasses));
         } else if (training) {
             UUID id = names.keySet().iterator().next();
             fighters.add(id);
-            if (!sumo) kits.put(id, PvpClass.random(random));
+            if (!sumo) kits.put(id, PvpClass.random(random, expandedClasses));
         } else {
             fighters.add(match.pair().first());
             fighters.add(match.pair().second());
@@ -722,9 +756,31 @@ final class DuelSession implements PartyRoundSession {
         if (!sumo && phase == Phase.FIGHT) {
             projectiles.expire(now * 20);
             mounts.tick(now);
+            minions.tick(now);
             for (var entry : kits.entrySet()) {
                 Player player = player(entry.getKey());
-                if (player != null && fighting(player)) entry.getValue().replenishArrows(player);
+                if (player != null && fighting(player)) {
+                    PvpClass kit = entry.getValue();
+                    kit.replenishArrows(player);
+                    if (kit == PvpClass.CHRONOMANCER)
+                        expanded.recordHistory(
+                                player.getUniqueId(),
+                                player.getLocation(),
+                                player.getHealth(),
+                                now);
+                    if (kit == PvpClass.JUGGERNAUT
+                            && !player.hasPotionEffect(PotionEffectType.SLOWNESS))
+                        player.addPotionEffect(
+                                new PotionEffect(PotionEffectType.SLOWNESS, 12000, 0));
+                    if (kit == PvpClass.SPIDER
+                            && !player.hasPotionEffect(PotionEffectType.JUMP_BOOST))
+                        player.addPotionEffect(
+                                new PotionEffect(PotionEffectType.JUMP_BOOST, 12000, 0));
+                    if (kit == PvpClass.GRAVITON
+                            && !player.hasPotionEffect(PotionEffectType.JUMP_BOOST))
+                        player.addPotionEffect(
+                                new PotionEffect(PotionEffectType.JUMP_BOOST, 12000, 1));
+                }
             }
         }
         updateHud();
@@ -736,6 +792,8 @@ final class DuelSession implements PartyRoundSession {
         deadline = now + intermission;
         projectiles.clearAll();
         mounts.clear();
+        minions.clear();
+        expanded.clear();
         harpoon.clear();
         thunder.clear();
         airstrike.clear();
@@ -774,6 +832,8 @@ final class DuelSession implements PartyRoundSession {
         countdownFreeze.releaseAll();
         projectiles.clearAll();
         mounts.clear();
+        minions.clear();
+        expanded.clear();
         harpoon.clear();
         thunder.clear();
         airstrike.clear();
@@ -842,6 +902,8 @@ final class DuelSession implements PartyRoundSession {
         countdownFreeze.releaseAll();
         projectiles.clearAll();
         mounts.clear();
+        minions.clear();
+        expanded.clear();
         harpoon.clear();
         thunder.clear();
         airstrike.clear();
@@ -1032,6 +1094,8 @@ final class DuelSession implements PartyRoundSession {
         countdownFreeze.release(p.getUniqueId());
         projectiles.clear(p.getUniqueId());
         mounts.remove(p.getUniqueId());
+        minions.remove(p.getUniqueId());
+        expanded.forget(p.getUniqueId());
         harpoon.remove(p.getUniqueId());
         thunder.remove(p.getUniqueId());
         airstrike.remove(p.getUniqueId());
@@ -1070,6 +1134,8 @@ final class DuelSession implements PartyRoundSession {
     private Player source(Entity entity) {
         if (entity instanceof Player p) return p;
         if (entity instanceof TNTPrimed) return bombs.owner(entity);
+        Player minionOwner = minions.owner(entity);
+        if (minionOwner != null) return minionOwner;
         return entity instanceof Projectile projectile
                         && projectile.getShooter() instanceof Player p
                 ? p
@@ -1117,13 +1183,33 @@ final class DuelSession implements PartyRoundSession {
         return true;
     }
 
+    private boolean validMinionDamage(EntityDamageEvent event, Player owner) {
+        if (sumo || !fighting(owner)) return false;
+        if (event instanceof EntityDamageByEntityEvent hit) {
+            Player attacker = source(hit);
+            return attacker != null
+                    && fighting(attacker)
+                    && minions.mayDamage(event.getEntity(), attacker);
+        }
+        return true;
+    }
+
     @Override
     public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
         Player owner = mounts.owner(event.getEntity());
         if (owner != null) {
             if (!validMountDamage(event, owner)) event.setCancelled(true);
-        } else if (!(event.getEntity() instanceof Player p) || !validDamage(event, p))
+            return;
+        }
+        Player minionOwner = minions.owner(event.getEntity());
+        if (minionOwner != null) {
+            if (!validMinionDamage(event, minionOwner)) event.setCancelled(true);
+            return;
+        }
+        if (!(event.getEntity() instanceof Player p) || !validDamage(event, p))
             event.setCancelled(true);
+        else if (minions.owner(event.getDamager()) != null
+                && p.equals(minions.owner(event.getDamager()))) event.setCancelled(true);
     }
 
     @Override
@@ -1154,6 +1240,21 @@ final class DuelSession implements PartyRoundSession {
                 event.setCancelled(true);
                 mounts.remove(owner.getUniqueId());
                 owner.sendMessage(text("pvp.horse_lost", NamedTextColor.YELLOW));
+            }
+            return;
+        }
+        Player minionOwner = minions.owner(event.getEntity());
+        if (minionOwner != null) {
+            if (!validMinionDamage(event, minionOwner)) {
+                event.setCancelled(true);
+                return;
+            }
+            if (harpoonDamage(event)) return;
+            if (event instanceof EntityDamageByEntityEvent hit
+                    && hit.getDamager() instanceof Player attacker
+                    && kits.get(attacker.getUniqueId()) == PvpClass.SHADOW
+                    && PvpClass.shadowWand(attacker.getInventory().getItemInMainHand())) {
+                event.setDamage(0);
             }
             return;
         }
@@ -1190,6 +1291,59 @@ final class DuelSession implements PartyRoundSession {
         if (!validDamage(event, p)) {
             event.setCancelled(true);
             return;
+        }
+        if (event.getCause() == EntityDamageEvent.DamageCause.FALL) {
+            PvpClass victimKit = kits.get(p.getUniqueId());
+            if (victimKit == PvpClass.GRAVITON
+                    || (victimKit == PvpClass.VOIDWALKER
+                            && expanded.hasPearlGrace(p.getUniqueId(), Bukkit.getCurrentTick()))) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+        if (kits.get(p.getUniqueId()) == PvpClass.SAMURAI
+                && event instanceof EntityDamageByEntityEvent parryHit) {
+            Player parryAttacker = source(parryHit);
+            if (parryAttacker != null
+                    && !parryAttacker.equals(p)
+                    && !expanded.isCounterDamage(parryAttacker.getUniqueId())
+                    && expanded.consumeParry(p.getUniqueId(), Bukkit.getCurrentTick())) {
+                event.setCancelled(true);
+                p.getWorld().playSound(p.getLocation(), Sound.BLOCK_ANVIL_LAND, .8f, 1.6f);
+                p.getWorld()
+                        .spawnParticle(
+                                org.bukkit.Particle.CRIT,
+                                p.getLocation().add(0, 1, 0),
+                                18,
+                                .4,
+                                .5,
+                                .4,
+                                .1);
+                p.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 60, 0));
+                p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 60, 1));
+                long rem = Math.max(0, readyAt.getOrDefault(p.getUniqueId(), 0L) - now);
+                readyAt.put(p.getUniqueId(), now + rem / 2);
+                p.sendActionBar(text("pvp.parried", NamedTextColor.GOLD));
+                if (fighting(parryAttacker)
+                        && p.getWorld().equals(parryAttacker.getWorld())
+                        && p.getLocation().distanceSquared(parryAttacker.getLocation()) <= 36) {
+                    parryAttacker.sendActionBar(text("pvp.parried_by", NamedTextColor.RED));
+                    expanded.runCounterDamage(
+                            p.getUniqueId(),
+                            () ->
+                                    parryAttacker.damage(
+                                            PvpExpandedCombat.SAMURAI_COUNTER_DAMAGE, p));
+                    var push =
+                            parryAttacker
+                                    .getLocation()
+                                    .toVector()
+                                    .subtract(p.getLocation().toVector())
+                                    .setY(0);
+                    if (push.lengthSquared() > 1.0e-6)
+                        parryAttacker.setVelocity(push.normalize().multiply(.75).setY(.28));
+                }
+                return;
+            }
         }
         if (harpoonDamage(event)) return;
         if (event instanceof EntityDamageByEntityEvent hit
@@ -1230,8 +1384,25 @@ final class DuelSession implements PartyRoundSession {
                         p.getUniqueId(), new Hit(attacker.getUniqueId(), Bukkit.getCurrentTick()));
         }
         if (event instanceof EntityDamageByEntityEvent hit
+                && hit.getDamager() instanceof AbstractArrow arrow
+                && arrow.getShooter() instanceof Player attacker
+                && attacker != p
+                && event.getFinalDamage() > 0
+                && kits.get(attacker.getUniqueId()) == PvpClass.SNIPER
+                && attacker.getWorld().equals(p.getWorld())
+                && attacker.getLocation().distanceSquared(p.getLocation())
+                        >= PvpExpandedCombat.SNIPER_LONGSHOT_RANGE
+                                * PvpExpandedCombat.SNIPER_LONGSHOT_RANGE) {
+            event.setDamage(event.getDamage() + PvpExpandedCombat.SNIPER_LONGSHOT_BONUS);
+            p.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 80, 0));
+            attacker.playSound(
+                    attacker.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, .8f, 1.6f);
+            attacker.sendActionBar(text("pvp.longshot", NamedTextColor.GOLD));
+        }
+        if (event instanceof EntityDamageByEntityEvent hit
                 && hit.getDamager() instanceof Player attacker
                 && attacker != p
+                && !expanded.isAbilityDamage(attacker.getUniqueId())
                 && event.getFinalDamage() > 0) {
             PvpClass kit = kits.get(attacker.getUniqueId());
             var facing = p.getLocation();
@@ -1270,6 +1441,157 @@ final class DuelSession implements PartyRoundSession {
             }
             if (kit == PvpClass.BERSERKER && combat.leech(attacker.getUniqueId(), now))
                 PvpCombat.heal(attacker, 1);
+            if (kit == PvpClass.NECROMANCER && expanded.witherProc(attacker.getUniqueId(), now)) {
+                p.addPotionEffect(
+                        new PotionEffect(
+                                PotionEffectType.WITHER, PvpExpandedCombat.WITHER_TICKS, 0));
+                p.getWorld()
+                        .spawnParticle(
+                                org.bukkit.Particle.SOUL,
+                                p.getLocation().add(0, 1, 0),
+                                8,
+                                .25,
+                                .4,
+                                .25,
+                                .02);
+                attacker.sendActionBar(text("pvp.wither", NamedTextColor.DARK_PURPLE));
+            }
+            if (kit == PvpClass.VAMPIRE) {
+                if (expanded.vampireLeech(attacker.getUniqueId(), Bukkit.getCurrentTick()))
+                    PvpCombat.heal(attacker, 1.5);
+                if (expanded.vampireExecute(attacker.getUniqueId(), now, p.getHealth())) {
+                    event.setDamage(event.getDamage() + PvpExpandedCombat.VAMPIRE_EXECUTE_BONUS);
+                    p.getWorld()
+                            .spawnParticle(
+                                    org.bukkit.Particle.DAMAGE_INDICATOR,
+                                    p.getLocation().add(0, 1, 0),
+                                    8,
+                                    .25,
+                                    .4,
+                                    .25,
+                                    0);
+                    attacker.sendActionBar(text("pvp.execute", NamedTextColor.RED));
+                }
+            }
+            if (kit == PvpClass.SPIDER && expanded.spiderVenom(attacker.getUniqueId(), now)) {
+                p.addPotionEffect(
+                        new PotionEffect(
+                                PotionEffectType.POISON, PvpExpandedCombat.SPIDER_VENOM_TICKS, 0));
+                p.getWorld()
+                        .spawnParticle(
+                                org.bukkit.Particle.ITEM_SLIME,
+                                p.getLocation().add(0, 1, 0),
+                                8,
+                                .25,
+                                .4,
+                                .25,
+                                0);
+                attacker.sendActionBar(text("pvp.venom", NamedTextColor.GREEN));
+            }
+            if (kit == PvpClass.SAMURAI
+                    && attacker.getInventory().getItemInMainHand().getType() == kit.primaryWeapon()
+                    && expanded.samuraiCombo(attacker.getUniqueId(), Bukkit.getCurrentTick())) {
+                event.setDamage(event.getDamage() + PvpExpandedCombat.SAMURAI_COMBO_BONUS);
+                attacker.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 40, 1));
+                p.getWorld()
+                        .spawnParticle(
+                                org.bukkit.Particle.SWEEP_ATTACK,
+                                p.getLocation().add(0, 1, 0),
+                                2,
+                                .2,
+                                .2,
+                                .2,
+                                0);
+                attacker.playSound(
+                        attacker.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, .9f, 1.3f);
+                attacker.sendActionBar(text("pvp.iaijutsu", NamedTextColor.GOLD));
+            }
+            if (kit == PvpClass.GAMBLER && expanded.gamblerPassive(attacker.getUniqueId(), now)) {
+                int roll = random.nextInt(100);
+                if (roll < 35) {
+                    event.setDamage(event.getDamage() + 3);
+                    p.getWorld()
+                            .spawnParticle(
+                                    org.bukkit.Particle.TOTEM_OF_UNDYING,
+                                    p.getLocation().add(0, 1, 0),
+                                    10,
+                                    .3,
+                                    .4,
+                                    .3,
+                                    .05);
+                    attacker.playSound(
+                            attacker.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, .7f, 1.5f);
+                    attacker.sendActionBar(text("pvp.gambler_crit", NamedTextColor.GOLD));
+                } else if (roll < 60) {
+                    PvpCombat.heal(attacker, 2);
+                    attacker.getWorld()
+                            .spawnParticle(
+                                    org.bukkit.Particle.HEART,
+                                    attacker.getLocation().add(0, 1.5, 0),
+                                    4,
+                                    .3,
+                                    .2,
+                                    .3,
+                                    0);
+                    attacker.sendActionBar(text("pvp.gambler_heal", NamedTextColor.GREEN));
+                } else if (roll < 85) {
+                    PotionEffectType debuff =
+                            switch (random.nextInt(3)) {
+                                case 0 -> PotionEffectType.SLOWNESS;
+                                case 1 -> PotionEffectType.WEAKNESS;
+                                default -> PotionEffectType.NAUSEA;
+                            };
+                    p.addPotionEffect(
+                            new PotionEffect(
+                                    debuff, 60, debuff == PotionEffectType.SLOWNESS ? 1 : 0));
+                    p.getWorld()
+                            .spawnParticle(
+                                    org.bukkit.Particle.WITCH,
+                                    p.getLocation().add(0, 1, 0),
+                                    8,
+                                    .3,
+                                    .4,
+                                    .3,
+                                    0);
+                    attacker.sendActionBar(text("pvp.gambler_jinx", NamedTextColor.LIGHT_PURPLE));
+                } else {
+                    var push =
+                            p.getLocation()
+                                    .toVector()
+                                    .subtract(attacker.getLocation().toVector())
+                                    .setY(0);
+                    if (push.lengthSquared() > 1.0e-6)
+                        p.setVelocity(push.normalize().multiply(.7).setY(.25));
+                    p.getWorld()
+                            .spawnParticle(
+                                    org.bukkit.Particle.CLOUD,
+                                    p.getLocation().add(0, .5, 0),
+                                    6,
+                                    .3,
+                                    .2,
+                                    .3,
+                                    .02);
+                    attacker.sendActionBar(text("pvp.gambler_slip", NamedTextColor.AQUA));
+                }
+            }
+            if (kits.get(p.getUniqueId()) == PvpClass.DRUID
+                    && !expanded.isCounterDamage(attacker.getUniqueId())
+                    && expanded.druidBark(p.getUniqueId(), now)) {
+                expanded.runCounterDamage(
+                        p.getUniqueId(),
+                        () -> attacker.damage(PvpExpandedCombat.DRUID_BARK_DAMAGE, p));
+                attacker.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 30, 2));
+                attacker.getWorld()
+                        .spawnParticle(
+                                org.bukkit.Particle.HAPPY_VILLAGER,
+                                attacker.getLocation().add(0, 1, 0),
+                                10,
+                                .3,
+                                .4,
+                                .3,
+                                0);
+                p.sendActionBar(text("pvp.bark", NamedTextColor.GREEN));
+            }
         }
         // Lethal damage reaches vanilla: PlayerDeathEvent owns elimination and the death screen.
     }
@@ -1341,6 +1663,8 @@ final class DuelSession implements PartyRoundSession {
         deathPause.begin(p.getUniqueId(), Bukkit.getCurrentTick());
         if (ffa) standings.eliminate(p.getUniqueId(), Bukkit.getCurrentTick());
         mounts.remove(p.getUniqueId());
+        minions.remove(p.getUniqueId());
+        expanded.forget(p.getUniqueId());
         harpoon.remove(p.getUniqueId());
         thunder.remove(p.getUniqueId());
         airstrike.remove(p.getUniqueId());
@@ -1396,6 +1720,8 @@ final class DuelSession implements PartyRoundSession {
                                         // One tick for simultaneous deaths, then three seconds to
                                         // read the outcome.
                                         phase = Phase.RESULT;
+                                        minions.clear();
+                                        expanded.clear();
                                         harpoon.clear();
                                         thunder.clear();
                                         airstrike.clear();
@@ -1464,6 +1790,8 @@ final class DuelSession implements PartyRoundSession {
                                     phase = Phase.RESULT;
                                     ffaResultUntil =
                                             (long) Bukkit.getCurrentTick() + DeathPause.TICKS;
+                                    minions.clear();
+                                    expanded.clear();
                                     harpoon.clear();
                                     thunder.clear();
                                     airstrike.clear();
@@ -1580,14 +1908,24 @@ final class DuelSession implements PartyRoundSession {
 
     @Override
     public void onBlockPlace(BlockPlaceEvent event) {
+        Material placed = event.getBlock().getType();
+        boolean spiderWeb =
+                placed == Material.COBWEB
+                        && kits.get(event.getPlayer().getUniqueId()) == PvpClass.SPIDER;
         if (!fighting(event.getPlayer())
                 || !arena.canPlace(event.getBlock())
-                || event.getBlock().getType() != Material.WHITE_WOOL
+                || (placed != Material.WHITE_WOOL && !spiderWeb)
                 || !event.getBlockReplacedState().getType().isAir()) {
             event.setCancelled(true);
             return;
         }
         arena.track(event.getBlock());
+        if (spiderWeb)
+            expanded.trackTemporaryWeb(
+                    event.getBlock(),
+                    PvpExpandedCombat.SPIDER_WEB_DURATION_TICKS,
+                    services.plugin(),
+                    arena::broken);
     }
 
     @Override
@@ -1626,14 +1964,17 @@ final class DuelSession implements PartyRoundSession {
         }
         // Block events protect the arena. Denying the clicked block here also
         // prevents vanilla wool placement and mining player-placed blocks.
-        if (event.getHand() != EquipmentSlot.HAND
-                || !event.getAction().isRightClick()
-                || event.getItem() == null
-                || !event.getItem()
+        if (event.getItem() != null
+                && event.getItem().hasItemMeta()
+                && event.getItem()
                         .getItemMeta()
                         .getPersistentDataContainer()
-                        .has(abilityKey, PersistentDataType.BYTE)) return;
-        event.setCancelled(true);
+                        .has(abilityKey, PersistentDataType.BYTE)) {
+            event.setCancelled(true);
+            if (event.getHand() != EquipmentSlot.HAND || !event.getAction().isRightClick()) return;
+        } else {
+            return;
+        }
         Player p = event.getPlayer();
         long remaining = readyAt.getOrDefault(p.getUniqueId(), 0L) - now;
         if (remaining > 0) {
@@ -1641,14 +1982,10 @@ final class DuelSession implements PartyRoundSession {
             return;
         }
         PvpClass kit = kits.get(p.getUniqueId());
-        List<Player> opponents =
-                fighters.stream()
-                        .filter(id -> !id.equals(p.getUniqueId()))
-                        .map(this::player)
-                        .filter(other -> other != null && fighting(other))
-                        .toList();
+        List<Player> opponents = fightingOpponents(p);
         Player opponent =
                 PartyTargeting.nearestVisible(p, opponents, kit == PvpClass.PYROMANCER ? 8 : 6);
+        int appliedCooldown = kit.cooldown;
         if (kit == PvpClass.THUNDERER) {
             PvpThunder.Aim aim = PvpThunder.aim(p);
             if (aim == null || !arena.contains(aim.point())) {
@@ -1674,14 +2011,61 @@ final class DuelSession implements PartyRoundSession {
                 p.sendActionBar(text("ability.trident_required", NamedTextColor.YELLOW));
                 return;
             }
+        } else if (kit == PvpClass.CHRONOMANCER) {
+            if (!expanded.activateRewind(p, now, arena::contains, this::teleport)) return;
+        } else if (kit == PvpClass.NECROMANCER) {
+            if (!minions.summon(
+                    p, now, services.plugin(), this::fighting, () -> fightingOpponents(p))) return;
+        } else if (kit == PvpClass.GRAPPLER) {
+            if (!expanded.activateAnchorYank(p, opponents)) return;
+        } else if (kit == PvpClass.JUGGERNAUT) {
+            if (!expanded.activateSeismicSlam(
+                    p, services.plugin(), this::fighting, () -> combatTargets(p))) return;
+        } else if (kit == PvpClass.VAMPIRE) {
+            if (!expanded.activateBatSwarm(p, opponents)) return;
+        } else if (kit == PvpClass.SPIDER) {
+            if (!expanded.activateWebSnare(p, projectiles, now)) return;
+        } else if (kit == PvpClass.VOIDWALKER) {
+            if (!expanded.activateSpatialSwap(p, opponents, arena::contains, this::teleport))
+                return;
+        } else if (kit == PvpClass.SAMURAI) {
+            expanded.startParry(p, Bukkit.getCurrentTick());
+        } else if (kit == PvpClass.SNIPER) {
+            expanded.activateRailgun(
+                    p,
+                    combatTargets(p),
+                    victim ->
+                            lastHit.put(
+                                    victim.getUniqueId(),
+                                    new Hit(p.getUniqueId(), Bukkit.getCurrentTick())));
+        } else if (kit == PvpClass.DRUID) {
+            if (!expanded.activateSacredGrove(
+                    p, services.plugin(), this::fighting, () -> fightingOpponents(p))) return;
+        } else if (kit == PvpClass.GRAVITON) {
+            if (!expanded.activateSingularity(
+                    p,
+                    services.plugin(),
+                    this::fighting,
+                    arena::contains,
+                    () -> fightingOpponents(p))) return;
+        } else if (kit == PvpClass.GAMBLER) {
+            appliedCooldown = expanded.activateChaosDie(p, opponents, random);
         } else if (!(kit == PvpClass.LANCER && mounts.boost(p, now)) && !kit.activate(p, opponent))
             return;
         if (kit == PvpClass.PYROMANCER && opponent != null)
             lastHit.put(opponent.getUniqueId(), new Hit(p.getUniqueId(), Bukkit.getCurrentTick()));
-        readyAt.put(p.getUniqueId(), now + kit.cooldown);
+        readyAt.put(p.getUniqueId(), now + appliedCooldown);
         p.playSound(p.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 1, 1.5f);
         services.messages()
                 .broadcast(text("ability.used", NamedTextColor.YELLOW, p.getName(), kit.ability));
+    }
+
+    private List<Player> fightingOpponents(Player caster) {
+        return fighters.stream()
+                .filter(id -> !id.equals(caster.getUniqueId()))
+                .map(this::player)
+                .filter(other -> other != null && fighting(other))
+                .toList();
     }
 
     @Override
@@ -1719,6 +2103,19 @@ final class DuelSession implements PartyRoundSession {
             return;
         }
         bombs.use(player, block.getLocation().add(.5, 0, .5), false, services.plugin());
+    }
+
+    private List<LivingEntity> combatTargets(Player caster) {
+        List<LivingEntity> targets = new ArrayList<>(thunderTargets(caster));
+        if (world != null) {
+            for (Entity entity : world.getEntities()) {
+                if (entity instanceof LivingEntity living
+                        && minions.mayDamage(living, caster)
+                        && living.isValid()
+                        && !living.isDead()) targets.add(living);
+            }
+        }
+        return targets;
     }
 
     private List<LivingEntity> thunderTargets(Player caster) {
@@ -1768,7 +2165,14 @@ final class DuelSession implements PartyRoundSession {
         if (sumo
                 || !fighting(event.getPlayer())
                 || event.getCause() != PlayerTeleportEvent.TeleportCause.ENDER_PEARL
-                || !arena.contains(event.getTo())) event.setCancelled(true);
+                || !arena.contains(event.getTo())) {
+            event.setCancelled(true);
+            return;
+        }
+        if (kits.get(event.getPlayer().getUniqueId()) == PvpClass.VOIDWALKER) {
+            expanded.markPearlTeleport(event.getPlayer().getUniqueId(), Bukkit.getCurrentTick());
+            event.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 40, 0));
+        }
     }
 
     @Override
@@ -1791,6 +2195,20 @@ final class DuelSession implements PartyRoundSession {
             event.setCancelled(true);
             return;
         }
+        if (event.getEntity() instanceof FishHook hook
+                && kits.get(shooter.getUniqueId()) == PvpClass.GRAPPLER) {
+            int wait = expanded.hookRemainingTicks(shooter.getUniqueId(), Bukkit.getCurrentTick());
+            if (wait > 0) {
+                event.setCancelled(true);
+                shooter.sendActionBar(
+                        text(
+                                "pvp.hook_cooldown",
+                                NamedTextColor.YELLOW,
+                                String.format(java.util.Locale.ROOT, "%.1f", wait / 20.0)));
+                return;
+            }
+            hook.setVelocity(hook.getVelocity().multiply(1.45));
+        }
         // Bows are tracked by onEntityShootBow; also clean up potions and pearls between rounds.
         if (!(event.getEntity() instanceof AbstractArrow) || event.getEntity() instanceof Trident)
             projectiles.track(shooter.getUniqueId(), event.getEntity(), now * 20);
@@ -1798,10 +2216,67 @@ final class DuelSession implements PartyRoundSession {
 
     @Override
     public void onProjectileHit(ProjectileHitEvent event) {
-        if (sumo
-                || !(event.getEntity() instanceof Snowball)
-                || !(event.getEntity().getShooter() instanceof Player caster)
-                || !fighting(caster)
+        if (sumo || !(event.getEntity().getShooter() instanceof Player caster) || !fighting(caster))
+            return;
+        if (PvpExpandedCombat.isWebSnare(event.getEntity())
+                && kits.get(caster.getUniqueId()) == PvpClass.SPIDER) {
+            Location impact =
+                    event.getHitEntity() != null
+                            ? event.getHitEntity().getLocation()
+                            : event.getHitBlock() != null && event.getHitBlockFace() != null
+                                    ? event.getHitBlock()
+                                            .getRelative(event.getHitBlockFace())
+                                            .getLocation()
+                                            .add(.5, .2, .5)
+                                    : event.getEntity().getLocation();
+            expanded.spawnSnareWebs(
+                    caster, impact, arena, services.plugin(), fightingOpponents(caster));
+            return;
+        }
+        if (event.getEntity() instanceof FishHook hook
+                && kits.get(caster.getUniqueId()) == PvpClass.GRAPPLER) {
+            Entity hitEntity = event.getHitEntity();
+            Player hitPlayer = hitEntity instanceof Player p ? p : mounts.owner(hitEntity);
+            if (hitPlayer != null && hitPlayer != caster && fighting(hitPlayer)) {
+                if (expanded.hookReady(caster.getUniqueId(), Bukkit.getCurrentTick(), true)) {
+                    expanded.runAbilityDamage(
+                            caster.getUniqueId(), () -> hitPlayer.damage(2, caster));
+                    hitPlayer.setVelocity(
+                            PvpExpandedCombat.yankVelocity(
+                                    hitPlayer.getLocation().toVector(),
+                                    caster.getLocation().toVector()));
+                    hitPlayer.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 0));
+                    caster.getWorld()
+                            .playSound(caster.getLocation(), Sound.BLOCK_CHAIN_PLACE, .9f, 1.3f);
+                    caster.sendActionBar(text("pvp.hook_yank", NamedTextColor.AQUA));
+                }
+            } else if (event.getHitBlock() != null && arena.contains(hook.getLocation())) {
+                if (expanded.hookReady(caster.getUniqueId(), Bukkit.getCurrentTick(), false)) {
+                    caster.setVelocity(
+                            PvpExpandedCombat.zipVelocity(
+                                    caster.getLocation().toVector(),
+                                    hook.getLocation().toVector()));
+                    caster.getWorld()
+                            .playSound(
+                                    caster.getLocation(),
+                                    Sound.ENTITY_FISHING_BOBBER_RETRIEVE,
+                                    .9f,
+                                    1.2f);
+                    caster.getWorld()
+                            .spawnParticle(
+                                    org.bukkit.Particle.CLOUD,
+                                    caster.getLocation().add(0, .5, 0),
+                                    8,
+                                    .25,
+                                    .2,
+                                    .25,
+                                    .03);
+                }
+            }
+            hook.remove();
+            return;
+        }
+        if (!(event.getEntity() instanceof Snowball)
                 || kits.get(caster.getUniqueId()) != PvpClass.CRYOMANCER) return;
         Entity target = event.getHitEntity();
         Player player = target instanceof Player p ? p : mounts.owner(target);
@@ -1871,6 +2346,12 @@ final class DuelSession implements PartyRoundSession {
 
     @Override
     public void onEntityDeath(EntityDeathEvent event) {
+        if (minions.owner(event.getEntity()) != null) {
+            event.getDrops().clear();
+            event.setDroppedExp(0);
+            minions.untrack(event.getEntity());
+            return;
+        }
         Player owner = mounts.owner(event.getEntity());
         if (owner == null) return;
         event.getDrops().clear();

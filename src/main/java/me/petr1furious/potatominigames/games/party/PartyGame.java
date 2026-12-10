@@ -31,6 +31,7 @@ public final class PartyGame implements PresetGame {
                     "pvp",
                     "sumo",
                     "pvp_ffa",
+                    "pvp_ffa_plus",
                     "pvp_select",
                     "sumo_ffa",
                     "arms_race",
@@ -211,12 +212,12 @@ public final class PartyGame implements PresetGame {
                 new ModeGroup(
                         I18n.tr("party.rounds.mode.pvp"),
                         Material.IRON_SWORD,
-                        List.of("pvp", "pvp_ffa", "pvp_select")));
+                        List.of("pvp", "pvp_ffa", "pvp_ffa_plus", "pvp_select")));
     }
 
     @Override
     public Component groupedModeTitle(String mode) {
-        return List.of("pvp", "pvp_ffa", "pvp_select").contains(mode)
+        return List.of("pvp", "pvp_ffa", "pvp_ffa_plus", "pvp_select").contains(mode)
                 ? I18n.tr("party.rounds.pvp_variant." + mode)
                 : modeTitle(mode);
     }
@@ -246,7 +247,10 @@ public final class PartyGame implements PresetGame {
     public Component modeTitle(String mode) {
         var preset = preset(mode);
         if (preset != null) return Component.text(preset.name());
-        return mode.equals("pvp_ffa") || mode.equals("pvp_select") || mode.equals("sumo_ffa")
+        return mode.equals("pvp_ffa")
+                        || mode.equals("pvp_ffa_plus")
+                        || mode.equals("pvp_select")
+                        || mode.equals("sumo_ffa")
                 ? I18n.tr("party.rounds.mode." + mode)
                 : mode.equals("party_games")
                         ? I18n.tr("party.rounds.mode.party_games")
@@ -269,6 +273,7 @@ public final class PartyGame implements PresetGame {
             case "tool_race" -> Material.IRON_PICKAXE;
             case "color_floor" -> Material.LIME_CONCRETE;
             case "pvp_ffa" -> Material.DIAMOND_SWORD;
+            case "pvp_ffa_plus" -> Material.NETHERITE_SWORD;
             case "pvp_select" -> Material.NETHER_STAR;
             case "sumo_ffa" -> Material.STICK;
             case "anvils" -> Material.ANVIL;
@@ -329,6 +334,8 @@ public final class PartyGame implements PresetGame {
             return PartyRoundFactory.create(
                     mode, services, config, PartyRoundContext.standalone(services));
         if (mode.equals("pvp_select")) return new DuelSession(services, config, false, true, true);
+        if (mode.equals("pvp_ffa_plus"))
+            return new DuelSession(services, config, false, true, false, true);
         if (mode.equals("gartic_phone")) return new GarticPhoneSession(services, config);
         if (mode.equals("one_shot"))
             return new OneShotSession(services, config, PartyRoundContext.standalone(services));

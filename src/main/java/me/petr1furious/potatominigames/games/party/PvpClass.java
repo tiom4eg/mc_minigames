@@ -40,12 +40,27 @@ enum PvpClass {
     SHADOW(20),
     HARPOONER(20),
     THUNDERER(3),
-    DEMOLITIONIST(18);
+    DEMOLITIONIST(18),
+    CHRONOMANCER(20, true),
+    NECROMANCER(22, true),
+    GRAPPLER(16, true),
+    JUGGERNAUT(18, true),
+    VAMPIRE(18, true),
+    SPIDER(16, true),
+    VOIDWALKER(20, true),
+    SAMURAI(16, true),
+    SNIPER(16, true),
+    DRUID(22, true),
+    GRAVITON(20, true),
+    GAMBLER(16, true);
 
     private static final NamespacedKey SHADOW_WAND =
             new NamespacedKey("potatominigames", "shadow_wand");
     private static final int ARROW_STACK = 64;
     static final int FOOD_SLOT = 8;
+    private static final List<PvpClass> STANDARD =
+            java.util.Arrays.stream(values()).filter(kit -> !kit.expanded).toList();
+    private static final List<PvpClass> ALL = List.of(values());
 
     record PotionSlot(PvpPotion kind, int amount, int slot) {}
 
@@ -57,12 +72,18 @@ enum PvpClass {
     final Component description;
     final Component ability;
     final int cooldown;
+    final boolean expanded;
 
     PvpClass(int cooldown) {
+        this(cooldown, false);
+    }
+
+    PvpClass(int cooldown, boolean expanded) {
         this.title = label("title");
         this.description = label("description");
         this.ability = label("ability");
         this.cooldown = cooldown;
+        this.expanded = expanded;
     }
 
     private Component label(String field) {
@@ -70,26 +91,42 @@ enum PvpClass {
                 "party.duels.class." + name().toLowerCase(java.util.Locale.ROOT) + "." + field);
     }
 
+    static List<PvpClass> standard() {
+        return STANDARD;
+    }
+
+    static List<PvpClass> pool(boolean expanded) {
+        return expanded ? ALL : STANDARD;
+    }
+
     static PvpClass random(Random random) {
-        return values()[random.nextInt(values().length)];
+        return random(random, false);
+    }
+
+    static PvpClass random(Random random, boolean expanded) {
+        List<PvpClass> pool = pool(expanded);
+        return pool.get(random.nextInt(pool.size()));
     }
 
     /** Swap the random matchup, then use an identical random kit for the deciding round. */
     static List<PvpClass> opening(Random random) {
-        int first = random.nextInt(values().length);
-        int other = random.nextInt(values().length - 1);
-        return List.of(values()[first], values()[other >= first ? other + 1 : other]);
+        int first = random.nextInt(STANDARD.size());
+        int other = random.nextInt(STANDARD.size() - 1);
+        return List.of(STANDARD.get(first), STANDARD.get(other >= first ? other + 1 : other));
     }
 
     Material primaryWeapon() {
         return switch (this) {
             case BERSERKER, THUNDERER -> Material.IRON_AXE;
-            case DUELIST, PALADIN -> Material.IRON_SWORD;
-            case RANGER, ALCHEMIST, PYROMANCER -> Material.WOODEN_SWORD;
+            case JUGGERNAUT -> Material.DIAMOND_AXE;
+            case DUELIST, PALADIN, CHRONOMANCER, GRAPPLER, VAMPIRE, VOIDWALKER ->
+                    Material.IRON_SWORD;
+            case RANGER, ALCHEMIST, PYROMANCER, SNIPER -> Material.WOODEN_SWORD;
             case AERONAUT -> Material.MACE;
             case LANCER -> Material.NETHERITE_SPEAR;
-            case SHADOW -> Material.DIAMOND_SWORD;
+            case SHADOW, SAMURAI -> Material.DIAMOND_SWORD;
             case HARPOONER -> Material.TRIDENT;
+            case GAMBLER -> Material.GOLDEN_SWORD;
             default -> Material.STONE_SWORD;
         };
     }
@@ -150,7 +187,7 @@ enum PvpClass {
                             Material.LEATHER_CHESTPLATE,
                             Material.LEATHER_LEGGINGS,
                             Material.LEATHER_BOOTS);
-            case DEMOLITIONIST ->
+            case DEMOLITIONIST, CHRONOMANCER ->
                     new Armor(
                             Material.IRON_HELMET,
                             Material.LEATHER_CHESTPLATE,
@@ -162,6 +199,66 @@ enum PvpClass {
                             Material.LEATHER_CHESTPLATE,
                             Material.IRON_LEGGINGS,
                             Material.IRON_BOOTS);
+            case NECROMANCER ->
+                    new Armor(
+                            Material.CHAINMAIL_HELMET,
+                            Material.LEATHER_CHESTPLATE,
+                            Material.CHAINMAIL_LEGGINGS,
+                            Material.IRON_BOOTS);
+            case GRAPPLER ->
+                    new Armor(
+                            Material.IRON_HELMET,
+                            Material.CHAINMAIL_CHESTPLATE,
+                            Material.LEATHER_LEGGINGS,
+                            Material.IRON_BOOTS);
+            case JUGGERNAUT ->
+                    new Armor(
+                            Material.DIAMOND_HELMET,
+                            Material.IRON_CHESTPLATE,
+                            Material.DIAMOND_LEGGINGS,
+                            Material.NETHERITE_BOOTS);
+            case VAMPIRE ->
+                    new Armor(
+                            Material.LEATHER_HELMET,
+                            Material.LEATHER_CHESTPLATE,
+                            Material.CHAINMAIL_LEGGINGS,
+                            Material.LEATHER_BOOTS);
+            case SPIDER, SNIPER ->
+                    new Armor(
+                            Material.LEATHER_HELMET,
+                            Material.CHAINMAIL_CHESTPLATE,
+                            Material.LEATHER_LEGGINGS,
+                            Material.IRON_BOOTS);
+            case VOIDWALKER ->
+                    new Armor(
+                            Material.IRON_HELMET,
+                            Material.LEATHER_CHESTPLATE,
+                            Material.CHAINMAIL_LEGGINGS,
+                            Material.LEATHER_BOOTS);
+            case SAMURAI ->
+                    new Armor(
+                            Material.LEATHER_HELMET,
+                            Material.IRON_CHESTPLATE,
+                            Material.CHAINMAIL_LEGGINGS,
+                            Material.IRON_BOOTS);
+            case DRUID ->
+                    new Armor(
+                            Material.LEATHER_HELMET,
+                            Material.LEATHER_CHESTPLATE,
+                            Material.CHAINMAIL_LEGGINGS,
+                            Material.IRON_BOOTS);
+            case GRAVITON ->
+                    new Armor(
+                            Material.IRON_HELMET,
+                            Material.LEATHER_CHESTPLATE,
+                            Material.IRON_LEGGINGS,
+                            Material.LEATHER_BOOTS);
+            case GAMBLER ->
+                    new Armor(
+                            Material.GOLDEN_HELMET,
+                            Material.LEATHER_CHESTPLATE,
+                            Material.CHAINMAIL_LEGGINGS,
+                            Material.GOLDEN_BOOTS);
         };
     }
 
@@ -170,12 +267,23 @@ enum PvpClass {
     }
 
     boolean unlimitedArrows() {
-        return this == RANGER || this == ENGINEER || this == PYROMANCER;
+        return this == RANGER || this == ENGINEER || this == PYROMANCER || this == SNIPER;
     }
 
     List<SupplySlot> supplies() {
         return switch (this) {
-            case GUARDIAN, ALCHEMIST, PALADIN, SHADOW -> List.of();
+            case GUARDIAN,
+                    ALCHEMIST,
+                    PALADIN,
+                    SHADOW,
+                    CHRONOMANCER,
+                    NECROMANCER,
+                    VAMPIRE,
+                    SAMURAI,
+                    DRUID,
+                    GRAVITON,
+                    GAMBLER ->
+                    List.of();
             case RANGER ->
                     List.of(
                             new SupplySlot(Material.BOW, 1, 3),
@@ -184,12 +292,17 @@ enum PvpClass {
                     List.of(
                             new SupplySlot(Material.BOW, 1, 3),
                             new SupplySlot(Material.ARROW, ARROW_STACK, 9));
-            case BERSERKER, LANCER, HARPOONER, THUNDERER ->
+            case BERSERKER, LANCER, HARPOONER, THUNDERER, JUGGERNAUT ->
                     List.of(new SupplySlot(Material.STONE_SWORD, 1, 3));
-            case DUELIST -> List.of(new SupplySlot(Material.ENDER_PEARL, 2, 3));
+            case DUELIST, VOIDWALKER -> List.of(new SupplySlot(Material.ENDER_PEARL, 2, 3));
             case ENGINEER ->
                     List.of(
                             new SupplySlot(Material.CROSSBOW, 1, 3),
+                            new SupplySlot(Material.ARROW, ARROW_STACK, 9));
+            case SNIPER ->
+                    List.of(
+                            new SupplySlot(Material.CROSSBOW, 1, 3),
+                            new SupplySlot(Material.SPYGLASS, 1, 4),
                             new SupplySlot(Material.ARROW, ARROW_STACK, 9));
             case AERONAUT ->
                     List.of(
@@ -197,6 +310,9 @@ enum PvpClass {
                             new SupplySlot(Material.STONE_SWORD, 1, 4));
             case DEMOLITIONIST -> List.of(new SupplySlot(Material.TNT, 12, 3));
             case CRYOMANCER -> List.of(new SupplySlot(Material.SNOWBALL, 16, 3));
+            case GRAPPLER -> List.of(new SupplySlot(Material.FISHING_ROD, 1, 3));
+            case SPIDER ->
+                    List.of(new SupplySlot(Material.COBWEB, PvpExpandedCombat.SPIDER_WEB_CAP, 3));
         };
     }
 
@@ -253,8 +369,46 @@ enum PvpClass {
                     List.of(
                             new PotionSlot(PvpPotion.SPEED, 1, 5),
                             new PotionSlot(PvpPotion.HEALING, 1, 6));
-            case PALADIN, LANCER, HARPOONER, THUNDERER, DEMOLITIONIST ->
+            case PALADIN,
+                    LANCER,
+                    HARPOONER,
+                    THUNDERER,
+                    DEMOLITIONIST,
+                    CHRONOMANCER,
+                    GRAPPLER,
+                    VAMPIRE,
+                    VOIDWALKER,
+                    SAMURAI ->
                     List.of(
+                            new PotionSlot(PvpPotion.SPEED, 1, 4),
+                            new PotionSlot(PvpPotion.HEALING, 1, 6));
+            case NECROMANCER ->
+                    List.of(
+                            new PotionSlot(PvpPotion.HARMING, 1, 4),
+                            new PotionSlot(PvpPotion.HEALING, 1, 6));
+            case JUGGERNAUT ->
+                    List.of(
+                            new PotionSlot(PvpPotion.REGENERATION, 1, 4),
+                            new PotionSlot(PvpPotion.HEALING, 1, 6));
+            case SPIDER ->
+                    List.of(
+                            new PotionSlot(PvpPotion.POISON, 1, 4),
+                            new PotionSlot(PvpPotion.HEALING, 1, 6));
+            case SNIPER ->
+                    List.of(
+                            new PotionSlot(PvpPotion.SPEED, 1, 5),
+                            new PotionSlot(PvpPotion.HEALING, 1, 6));
+            case DRUID ->
+                    List.of(
+                            new PotionSlot(PvpPotion.POISON, 1, 4),
+                            new PotionSlot(PvpPotion.HEALING, 2, 6));
+            case GRAVITON ->
+                    List.of(
+                            new PotionSlot(PvpPotion.SLOWNESS, 1, 4),
+                            new PotionSlot(PvpPotion.HEALING, 1, 6));
+            case GAMBLER ->
+                    List.of(
+                            new PotionSlot(PvpPotion.ABSORPTION, 1, 3),
                             new PotionSlot(PvpPotion.SPEED, 1, 4),
                             new PotionSlot(PvpPotion.HEALING, 1, 6));
             case SHADOW ->
@@ -287,6 +441,23 @@ enum PvpClass {
                             meta.displayName(
                                     I18n.tr("party.duels.item.thunder_axe")
                                             .color(NamedTextColor.AQUA)));
+        if (this == NECROMANCER)
+            weapon.editMeta(
+                    meta ->
+                            meta.displayName(
+                                    I18n.tr("party.duels.item.soul_scythe")
+                                            .color(NamedTextColor.DARK_PURPLE)));
+        if (this == VAMPIRE)
+            weapon.editMeta(
+                    meta ->
+                            meta.displayName(
+                                    I18n.tr("party.duels.item.crimson_fang")
+                                            .color(NamedTextColor.RED)));
+        if (this == SAMURAI)
+            weapon.editMeta(
+                    meta ->
+                            meta.displayName(
+                                    I18n.tr("party.duels.item.katana").color(NamedTextColor.GOLD)));
         if (this == HARPOONER) {
             enchant(weapon, Enchantment.LOYALTY, 3);
             // Preserve every native modifier, including attack speed; only the held melee weapon is
@@ -306,7 +477,10 @@ enum PvpClass {
                             EquipmentSlotGroup.MAINHAND));
             weapon.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, modifiers);
         }
-        if (this == DUELIST || this == CRYOMANCER) enchant(weapon, Enchantment.SHARPNESS, 1);
+        if (this == DUELIST || this == CRYOMANCER || this == SPIDER)
+            enchant(weapon, Enchantment.SHARPNESS, 1);
+        if (this == GAMBLER) enchant(weapon, Enchantment.SHARPNESS, 3);
+        if (this == GRAVITON) enchant(weapon, Enchantment.KNOCKBACK, 1);
         if (this == AERONAUT) {
             enchant(weapon, Enchantment.DENSITY, 1);
             ItemStack boots = inv.getBoots();
@@ -352,6 +526,123 @@ enum PvpClass {
             enchant(chestplate, Enchantment.PROJECTILE_PROTECTION, 1);
             inv.setChestplate(chestplate);
         }
+        if (this == CHRONOMANCER) {
+            ItemStack chestplate = inv.getChestplate();
+            dye(chestplate, 0x3EC7D6);
+            enchant(chestplate, Enchantment.PROTECTION, 1);
+            inv.setChestplate(chestplate);
+        }
+        if (this == NECROMANCER) {
+            ItemStack chestplate = inv.getChestplate();
+            dye(chestplate, 0x4A1D6E);
+            enchant(chestplate, Enchantment.PROTECTION, 2);
+            inv.setChestplate(chestplate);
+        }
+        if (this == GRAPPLER) {
+            ItemStack leggings = inv.getLeggings();
+            dye(leggings, 0x5A6670);
+            inv.setLeggings(leggings);
+            ItemStack boots = inv.getBoots();
+            enchant(boots, Enchantment.FEATHER_FALLING, 2);
+            inv.setBoots(boots);
+        }
+        if (this == JUGGERNAUT) {
+            ItemStack chestplate = inv.getChestplate();
+            var modifiers = ItemAttributeModifiers.itemAttributes();
+            var original = chestplate.getData(DataComponentTypes.ATTRIBUTE_MODIFIERS);
+            if (original != null)
+                for (var entry : original.modifiers())
+                    modifiers.addModifier(
+                            entry.attribute(), entry.modifier(), entry.getGroup(), entry.display());
+            modifiers.addModifier(
+                    Attribute.KNOCKBACK_RESISTANCE,
+                    new AttributeModifier(
+                            new NamespacedKey("potatominigames", "juggernaut_stability"),
+                            .4,
+                            AttributeModifier.Operation.ADD_NUMBER,
+                            EquipmentSlotGroup.CHEST));
+            chestplate.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, modifiers);
+            inv.setChestplate(chestplate);
+            effect(player, PotionEffectType.SLOWNESS, 600, 0);
+        }
+        if (this == VAMPIRE) {
+            ItemStack helmet = inv.getHelmet();
+            dye(helmet, 0x8F1622);
+            inv.setHelmet(helmet);
+            ItemStack chestplate = inv.getChestplate();
+            dye(chestplate, 0x6B0F1A);
+            enchant(chestplate, Enchantment.PROTECTION, 2);
+            inv.setChestplate(chestplate);
+            ItemStack boots = inv.getBoots();
+            dye(boots, 0x3B0910);
+            inv.setBoots(boots);
+        }
+        if (this == SPIDER) {
+            ItemStack helmet = inv.getHelmet();
+            dye(helmet, 0x26262C);
+            inv.setHelmet(helmet);
+            ItemStack leggings = inv.getLeggings();
+            dye(leggings, 0x26262C);
+            inv.setLeggings(leggings);
+            effect(player, PotionEffectType.JUMP_BOOST, 600, 0);
+        }
+        if (this == VOIDWALKER) {
+            ItemStack chestplate = inv.getChestplate();
+            dye(chestplate, 0x3A175E);
+            enchant(chestplate, Enchantment.PROTECTION, 2);
+            inv.setChestplate(chestplate);
+            ItemStack boots = inv.getBoots();
+            dye(boots, 0x210D38);
+            enchant(boots, Enchantment.FEATHER_FALLING, 2);
+            inv.setBoots(boots);
+        }
+        if (this == SAMURAI) {
+            ItemStack helmet = inv.getHelmet();
+            dye(helmet, 0xB82929);
+            inv.setHelmet(helmet);
+        }
+        if (this == SNIPER) {
+            ItemStack helmet = inv.getHelmet();
+            dye(helmet, 0x2F4F3A);
+            inv.setHelmet(helmet);
+            ItemStack leggings = inv.getLeggings();
+            dye(leggings, 0x2F4F3A);
+            inv.setLeggings(leggings);
+        }
+        if (this == DRUID) {
+            ItemStack helmet = inv.getHelmet();
+            dye(helmet, 0x2E7D32);
+            enchant(helmet, Enchantment.THORNS, 2);
+            inv.setHelmet(helmet);
+            ItemStack chestplate = inv.getChestplate();
+            dye(chestplate, 0x2E7D32);
+            enchant(chestplate, Enchantment.PROTECTION, 2);
+            enchant(chestplate, Enchantment.THORNS, 2);
+            inv.setChestplate(chestplate);
+        }
+        if (this == GRAVITON) {
+            ItemStack chestplate = inv.getChestplate();
+            dye(chestplate, 0x1D3B73);
+            enchant(chestplate, Enchantment.PROTECTION, 2);
+            inv.setChestplate(chestplate);
+            ItemStack boots = inv.getBoots();
+            dye(boots, 0x1D3B73);
+            enchant(boots, Enchantment.FEATHER_FALLING, 3);
+            inv.setBoots(boots);
+            effect(player, PotionEffectType.JUMP_BOOST, 600, 1);
+        }
+        if (this == GAMBLER) {
+            ItemStack helmet = inv.getHelmet();
+            enchant(helmet, Enchantment.PROTECTION, 2);
+            inv.setHelmet(helmet);
+            ItemStack chestplate = inv.getChestplate();
+            dye(chestplate, 0xE3B734);
+            enchant(chestplate, Enchantment.PROTECTION, 2);
+            inv.setChestplate(chestplate);
+            ItemStack boots = inv.getBoots();
+            enchant(boots, Enchantment.PROTECTION, 2);
+            inv.setBoots(boots);
+        }
         inv.setItem(0, I18n.item(weapon, player));
         inv.setItem(1, item(Material.SHEARS));
         inv.setItem(2, new ItemStack(Material.WHITE_WOOL, blocks()));
@@ -367,9 +658,19 @@ enum PvpClass {
             if (supply.material() == Material.BOW)
                 enchant(stack, this == PYROMANCER ? Enchantment.FLAME : Enchantment.POWER, 1);
             if (supply.material() == Material.CROSSBOW) {
-                enchant(stack, Enchantment.QUICK_CHARGE, 3);
-                enchant(stack, Enchantment.PIERCING, 1);
+                if (this == SNIPER) {
+                    enchant(stack, Enchantment.PIERCING, 3);
+                } else {
+                    enchant(stack, Enchantment.QUICK_CHARGE, 3);
+                    enchant(stack, Enchantment.PIERCING, 1);
+                }
             }
+            if (supply.material() == Material.FISHING_ROD && this == GRAPPLER)
+                stack.editMeta(
+                        meta ->
+                                meta.displayName(
+                                        I18n.tr("party.duels.item.grappling_hook")
+                                                .color(NamedTextColor.AQUA)));
             inv.setItem(supply.slot(), I18n.item(stack, player));
         }
         for (PvpArrow arrows : specialArrows())
@@ -394,6 +695,18 @@ enum PvpClass {
                             case HARPOONER -> Material.NAUTILUS_SHELL;
                             case THUNDERER -> Material.LIGHTNING_ROD;
                             case DEMOLITIONIST -> Material.GUNPOWDER;
+                            case CHRONOMANCER -> Material.CLOCK;
+                            case NECROMANCER -> Material.BONE;
+                            case GRAPPLER -> Material.TRIPWIRE_HOOK;
+                            case JUGGERNAUT -> Material.ANVIL;
+                            case VAMPIRE -> Material.PHANTOM_MEMBRANE;
+                            case SPIDER -> Material.STRING;
+                            case VOIDWALKER -> Material.ENDER_EYE;
+                            case SAMURAI -> Material.NETHERITE_SCRAP;
+                            case SNIPER -> Material.END_ROD;
+                            case DRUID -> Material.OAK_SAPLING;
+                            case GRAVITON -> Material.HEART_OF_THE_SEA;
+                            case GAMBLER -> Material.EMERALD;
                         });
         active.editMeta(
                 meta -> {
@@ -423,6 +736,10 @@ enum PvpClass {
                 });
         inv.setItem(7, I18n.item(active, player));
         inv.setHeldItemSlot(0);
+    }
+
+    private static void dye(ItemStack piece, int rgb) {
+        piece.editMeta(LeatherArmorMeta.class, meta -> meta.setColor(Color.fromRGB(rgb)));
     }
 
     static boolean shadowWand(ItemStack item) {
@@ -473,7 +790,22 @@ enum PvpClass {
     /** Failed resource-based activations do not consume the ability cooldown. */
     boolean activate(Player player, Player opponent) {
         switch (this) {
-            case SHADOW, HARPOONER, THUNDERER, DEMOLITIONIST -> {
+            case SHADOW,
+                    HARPOONER,
+                    THUNDERER,
+                    DEMOLITIONIST,
+                    CHRONOMANCER,
+                    NECROMANCER,
+                    GRAPPLER,
+                    JUGGERNAUT,
+                    VAMPIRE,
+                    SPIDER,
+                    VOIDWALKER,
+                    SAMURAI,
+                    SNIPER,
+                    DRUID,
+                    GRAVITON,
+                    GAMBLER -> {
                 return false;
             } // These abilities are handled by the session.
             case LANCER -> {
