@@ -50,21 +50,22 @@ public final class PerksCheck {
         protractor();
         casino();
         System.out.println(
-                "Pillars perks: 55 weighted items, timed effects, terrain, transposition and"
+                "Pillars perks: 100 weighted items, timed effects, terrain, transposition and"
                         + " queue/preset integration passed");
     }
 
     private static void catalogue() {
-        check(PerkType.values().length == 55, "All fifty-five perks are present");
+        check(PerkType.values().length == 100, "All one hundred perks are present");
         Map<PerkType, Integer> counts = new HashMap<>();
         for (int roll = 0; roll < PerkType.totalWeight(); roll++)
             counts.merge(PerkType.atWeight(roll), 1, Integer::sum);
         check(
-                counts.size() == 55 && PerkType.totalWeight() == 208,
+                counts.size() == 100 && PerkType.totalWeight() == 382,
                 "No unreachable outcomes or gaps in the weighted draw");
         check(
-                Arrays.stream(PerkType.values()).filter(t -> t.legendary).count() == 4,
-                "The bow, TNT crossbow, AGI and super apple are legendary");
+                Arrays.stream(PerkType.values()).filter(t -> t.legendary).count() == 6,
+                "The bow, TNT crossbow, AGI, super apple, portal gun and orbital beam are"
+                        + " legendary");
         for (PerkType type : PerkType.values()) {
             check(
                     counts.get(type) == (type.legendary ? 1 : 4),
