@@ -389,6 +389,15 @@ val checkCounterStrike by
 
 tasks.check { dependsOn(checkCounterStrike) }
 
+val checkRounds by
+    tasks.registering(JavaExec::class) {
+        dependsOn(checks.classesTaskName)
+        classpath = checks.runtimeClasspath
+        mainClass.set("me.petr1furious.potatominigames.games.rounds.RoundsCheck")
+    }
+
+tasks.check { dependsOn(checkRounds) }
+
 for ((taskName, checkClass) in
     mapOf(
         "checkTanks" to "TanksRulesCheck",
