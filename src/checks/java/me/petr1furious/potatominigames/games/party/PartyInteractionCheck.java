@@ -287,6 +287,8 @@ public final class PartyInteractionCheck {
         set(session, "countdownFreeze", new CountdownFreeze());
         set(session, "projectiles", new ArenaProjectiles());
         set(session, "mounts", new PvpMounts());
+        set(session, "minions", new PvpMinions());
+        set(session, "expanded", new PvpExpandedCombat());
         set(session, "harpoon", new PvpHarpoon());
         set(session, "thunder", new PvpThunder());
         set(session, "airstrike", new PvpAirstrike());

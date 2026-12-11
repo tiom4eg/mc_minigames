@@ -14,7 +14,7 @@ final class PvpDuelKitsCheck {
     static void run() {
         localization();
         UUID a = new UUID(0, 1), b = new UUID(0, 2), other = new UUID(0, 3);
-        PvpClass[] all = PvpClass.values();
+        PvpClass[] all = PvpClass.standard().toArray(PvpClass[]::new);
         Random fixed =
                 new Random(0) {
                     @Override

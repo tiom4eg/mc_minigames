@@ -66,7 +66,11 @@ public final class PartyMenuMockCheck {
             check(
                     queues.queueOf(player).orElseThrow().mode().equals("sumo"),
                     "Disabling the preceding mode preserves the next mode's slot and action");
-            click(menu, player, 26); // Seventh group-combat slot: choose PvP classes.
+            click(menu, player, 20); // Second group-combat slot: Group PvP+ (27 classes).
+            check(
+                    queues.queueOf(player).orElseThrow().mode().equals("pvp_ffa_plus"),
+                    "Group PvP+ is directly reachable beside Group PvP");
+            click(menu, player, 26); // Eighth group-combat slot: choose PvP classes.
             check(
                     queues.queueOf(player).orElseThrow().mode().equals("pvp_select"),
                     "The class-selection PvP mode from main remains directly reachable");

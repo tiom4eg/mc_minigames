@@ -56,7 +56,7 @@ Sumo gives a Knockback I stick on a round 19-block platform with no health damag
 
 ### One-life variants
 
-`pvp_ffa`, `sumo_ffa` and `pvp_select` support 2–16 players. Everyone starts around a circle. Last survivor wins three points, a simultaneous final elimination draws, and a reconnect does not grant another life. Group PvP rolls classes independently; repeat classes are possible. Fire and frost abilities pick nearby visible opponents, while lightning can hit multiple targets. After the three-second death screen, use spectator controls to follow survivors. Group Sumo spectators move immediately when they fall.
+`pvp_ffa`, `pvp_ffa_plus`, `sumo_ffa` and `pvp_select` support 2–16 players. Everyone starts around a circle. Last survivor wins three points, a simultaneous final elimination draws, and a reconnect does not grant another life. Group PvP (`pvp_ffa`) rolls independently from the 15 classic classes; **Group PvP+** (`pvp_ffa_plus`) clones Group PvP rules and expands the random pool to **27 classes** (the same 15 classic classes plus 12 extra classes below). Repeat classes are possible. Fire and frost abilities pick nearby visible opponents, while lightning can hit multiple targets. After the three-second death screen, use spectator controls to follow survivors. Group Sumo spectators move immediately when they fall.
 
 **Choose Kits** (`pvp_select`) uses the same group PvP rules but opens a private kit menu first. Click a class and use the hotbar star to reopen/change it. Choices lock when all are ready or 30 seconds pass; missing players receive a random kit. The ordinary countdown then begins. Duplicate choices are allowed.
 
@@ -85,6 +85,23 @@ All classes have 20 HP, unbreakable gear, 32 wool (Engineer 64), shears and 16 s
 | Thunderer | Iron axe gives Glowing for 3 s on an unblocked hit, every 8 s at most. Thunderstrike targets a block within 48; preview is gold when ready, red on cooldown. After a 1 s warning, exposed enemies within three blocks take 8→3 damage; the strike cannot harm its owner or change terrain. 3 s cooldown. |
 | Demolitionist | Blast Protection II chestplate, stone sword and 12 primed TNT charges. Right-click slot-4 TNT to place; left-click to throw. Carpet Bombing previews a 7×7 zone within 48 blocks and drops nine weaker TNT after a half-second warning; also refills up to four charges (cap 12), 18 s cooldown. |
 | Shadow | Diamond sword, light leather and two private Invisibility splashes (up to 20 s each). Invisibility hides armor, not held items; fire/Glowing still reveal you, hits do not cancel it. Hit with the Dark Wand in slot 8 for 2 s of Blindness and 3 s of Slowness, no damage, 20 s cooldown; blocked hits do not spend it. |
+
+#### Extra Group PvP+ classes (`pvp_ffa_plus`)
+
+| Class | Kit and slot-8 ability |
+| --- | --- |
+| Chronomancer | Iron sword and medium armor; records position and HP every second. Time Rewind teleports you back 4 s (if inside the safe zone), extinguishes fire and restores up to 3 lost hearts; 20 s cooldown. |
+| Necromancer | Soul Scythe (melee Wither I for 2.5 s every 6 s) and Harming splash. Raise Undead summons two loyal 10-HP zombies for 14 s that hunt nearby opponents; 22 s cooldown. |
+| Grappler | Iron sword and Grappling Hook (fishing rod zips you to blocks every 4 s or yanks an enemy toward you every 5 s). Anchor Yank pulls all visible enemies within 9 blocks for 3 damage and Slowness II; 16 s cooldown. |
+| Juggernaut | Diamond axe, backup stone sword, diamond/netherite armor (+0.4 chest knockback resistance) and permanent Slowness I. Seismic Slam leaps and slams after 0.4 s for 7→3 damage in 5 blocks, launches foes and grants 2 absorption hearts; 18 s cooldown. |
+| Vampire | Crimson Fang and light crimson armor; melee heals 1.5 HP every 2.5 s and deals +2 execute damage at ≤50% HP every 4 s. Bat Swarm dashes with Speed II, Jump II and Absorption, biting a visible enemy within 7 blocks for 4 damage and 3 HP heal; 18 s cooldown. |
+| Spider | Sharpness I stone sword, permanent Jump Boost I, 6 temporary cobwebs (8 s) and melee Poison every 6 s. Web Snare shoots a cocoon spawning a 5-block temporary cobweb cross (5 s), slowing/poisoning caught foes and refilling +2 cobwebs; 16 s cooldown. |
+| Voidwalker | Iron sword and 2 Ender Pearls that deal zero self-damage and grant Speed I for 2 s. Spatial Swap trades places with an aimed visible enemy within 28 blocks, applying Blindness + Nausea to them and Absorption to you; 20 s cooldown. |
+| Samurai | Katana (diamond sword); every 3rd consecutive hit within 5 s deals +4 Iaijutsu damage and grants Speed II. Deflect Stance lasts 1.5 s: negates the first hit, counters melee attackers for 5 damage + knockback, grants Strength I + Speed II and halves cooldown; 16 s cooldown. |
+| Sniper | Piercing III crossbow, Spyglass and unlimited arrows; crossbow hits from ≥14 blocks deal +4 damage and apply Glowing. Railgun Shot fires an instant 48-block beam for 9 damage (11 past 18 blocks) with Glowing and Slowness II; 16 s cooldown. |
+| Druid | Stone sword, Thorns II bark armor (2 melee lashback damage + Slowness III every 4 s) and 2 heals. Sacred Grove plants a 6 s radius-4 aura that heals/protects you and damages/slows enemies inside; 22 s cooldown. |
+| Graviton | Knockback I sword, permanent Jump Boost II and complete fall-damage immunity. Singularity spawns a 3 s vortex up to 32 blocks away that pulls visible enemies inward before imploding for 5 damage; 20 s cooldown. |
+| Gambler | Sharpness III golden sword; every 3 s melee rolls a bonus (Lucky Crit, Heal, Jinx or Knockback). Roll the Dice triggers 1 of 6 outcomes: Jackpot buffs, Golden Shield, Chaos Nova, Phantom Rush + Pearls, Curse Wave, or a half-cooldown Bust; 16 s cooldown. |
 
 Ranger, Engineer and Pyromancer get renewable ordinary arrows. Ranger also starts with ten of each special arrow (finite): damage, slowness, poison, weakness, nausea, spectral, then ordinary in inventory slots 10–16. Move a stack to the offhand to prioritize it. Mage stock is two each of Harming I, Poison I, Slowness I, Nausea and Weakness I, three Healing I, and one Speed I; its refill only affects the four designated offensive stocks.
 

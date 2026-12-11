@@ -40,8 +40,8 @@ public final class GroupCombatCheck {
                         && game.modeGroups()
                                 .getFirst()
                                 .modes()
-                                .equals(List.of("pvp", "pvp_ffa", "pvp_select")),
-                "the Party menu groups exactly three PvP variants behind one entry");
+                                .equals(List.of("pvp", "pvp_ffa", "pvp_ffa_plus", "pvp_select")),
+                "the Party menu groups all four PvP variants behind one entry");
         check(
                 game.createSession(null, "pvp_select") instanceof DuelSession
                         && game.minPlayers("pvp_select") == 2
@@ -54,11 +54,12 @@ public final class GroupCombatCheck {
                                         "pvp",
                                         "sumo",
                                         "pvp_ffa",
+                                        "pvp_ffa_plus",
                                         "sumo_ffa",
                                         "arms_race",
                                         "miners")),
                 "Group variants coexist with the original tournament modes");
-        for (String mode : List.of("pvp_ffa", "sumo_ffa")) {
+        for (String mode : List.of("pvp_ffa", "pvp_ffa_plus", "sumo_ffa")) {
             check(
                     game.createSession(null, mode) instanceof DuelSession,
                     "Group modes share the tested class/combat engine");
@@ -84,7 +85,7 @@ public final class GroupCombatCheck {
                         new InputStreamReader(
                                 GroupCombatCheck.class.getResourceAsStream("/config.yml"),
                                 StandardCharsets.UTF_8));
-        for (String mode : List.of("pvp_ffa", "sumo_ffa", "pvp_select")) {
+        for (String mode : List.of("pvp_ffa", "pvp_ffa_plus", "sumo_ffa", "pvp_select")) {
             String path = "queues.party." + mode;
             check(
                     queues.getBoolean(path + ".enabled")
@@ -255,8 +256,8 @@ public final class GroupCombatCheck {
     }
 
     private static void kits() {
-        PvpClass[] all = PvpClass.values();
-        for (int i = 0; i < all.length; i++) {
+        List<PvpClass> standard = PvpClass.standard();
+        for (int i = 0; i < standard.size(); i++) {
             int choice = i;
             check(
                     PvpClass.random(
@@ -264,13 +265,33 @@ public final class GroupCombatCheck {
                                         @Override
                                         public int nextInt(int bound) {
                                             check(
-                                                    bound == all.length,
-                                                    "FFA draws from the whole class pool");
+                                                    bound == standard.size(),
+                                                    "Classic FFA draws from the fifteen classic"
+                                                            + " classes");
                                             return choice;
                                         }
                                     })
-                            == all[i],
-                    "Every class is eligible in a group battle");
+                            == standard.get(i),
+                    "Every classic class is eligible in classic group battle");
+        }
+        List<PvpClass> expanded = PvpClass.pool(true);
+        for (int i = 0; i < expanded.size(); i++) {
+            int choice = i;
+            check(
+                    PvpClass.random(
+                                    new Random(0) {
+                                        @Override
+                                        public int nextInt(int bound) {
+                                            check(
+                                                    bound == expanded.size(),
+                                                    "Group PvP+ draws from the whole 27-class"
+                                                            + " pool");
+                                            return choice;
+                                        }
+                                    },
+                                    true)
+                            == expanded.get(i),
+                    "Every classic and extra class is eligible in Group PvP+");
         }
         Random same =
                 new Random(0) {
@@ -280,7 +301,8 @@ public final class GroupCombatCheck {
                     }
                 };
         check(
-                PvpClass.random(same) == PvpClass.random(same),
+                PvpClass.random(same) == PvpClass.random(same)
+                        && PvpClass.random(same, true) == PvpClass.random(same, true),
                 "Group classes are independent draws and may repeat");
     }
 

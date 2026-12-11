@@ -49,10 +49,10 @@ final class PvpKitMenu {
         holder.inventory =
                 Bukkit.createInventory(
                         holder, 45, I18n.render(I18n.tr("party.duels.pvp.choice.title"), player));
-        PvpClass[] classes = PvpClass.values();
-        for (int i = 0; i < classes.length; i++) {
-            PvpClass kit = classes[i];
-            int row = i / 7, count = Math.min(7, classes.length - row * 7), index = i % 7;
+        List<PvpClass> classes = PvpClass.standard();
+        for (int i = 0; i < classes.size(); i++) {
+            PvpClass kit = classes.get(i);
+            int row = i / 7, count = Math.min(7, classes.size() - row * 7), index = i % 7;
             int column = count <= 4 ? 4 - (count - 1) + index * 2 : 1 + (7 - count) / 2 + index;
             int slot = (row + 1) * 9 + column;
             Material material =
