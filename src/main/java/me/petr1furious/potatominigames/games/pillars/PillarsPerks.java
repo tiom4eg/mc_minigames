@@ -132,6 +132,11 @@ final class PillarsPerks implements Listener, AutoCloseable {
     private final PerkTerrain terrain;
     private final PerkIllusions illusions;
     private final PerkExpansion expansion;
+    private final PerkMobilityPack mobilityPack;
+    private final PerkTerrainPack terrainPack;
+    private final PerkCombatPack combatPack;
+    private final PerkInventoryPack inventoryPack;
+    private final PerkStatusPack statusPack;
     private final PerkPause pause;
     private final PerkDanceFloor danceFloor;
     private final PillarsBots bots;
@@ -179,6 +184,17 @@ final class PillarsPerks implements Listener, AutoCloseable {
         illusions = new PerkIllusions(world);
         expansion =
                 new PerkExpansion(this, services.plugin(), world, session::perkPlayers, terrain);
+        mobilityPack =
+                new PerkMobilityPack(this, services.plugin(), world, session::perkPlayers, terrain);
+        terrainPack =
+                new PerkTerrainPack(this, services.plugin(), world, session::perkPlayers, terrain);
+        combatPack =
+                new PerkCombatPack(this, services.plugin(), world, session::perkPlayers, terrain);
+        inventoryPack =
+                new PerkInventoryPack(
+                        this, services.plugin(), world, session::perkPlayers, terrain);
+        statusPack =
+                new PerkStatusPack(this, services.plugin(), world, session::perkPlayers, terrain);
         Bukkit.getPluginManager().registerEvents(this, services.plugin());
         ticker = Bukkit.getScheduler().runTaskTimer(services.plugin(), this::tickSafely, 1, 1);
     }
@@ -234,6 +250,37 @@ final class PillarsPerks implements Listener, AutoCloseable {
                 && (frozen.containsKey(p.getUniqueId())
                         || ghosts.containsKey(p.getUniqueId())
                         || expansion.invulnerable(p));
+    }
+
+    boolean invulnerable(Player p) {
+        return expansion.invulnerable(p);
+    }
+
+    String matchId() {
+        return match;
+    }
+
+    void protectFall(Player p, long ticks) {
+        fallProtection.merge(p.getUniqueId(), tick + ticks, Math::max);
+    }
+
+    List<ItemStack> randomLoot() {
+        return ordinaryDraw.get();
+    }
+
+    void rotateYaw(Player p, float deltaYaw) {
+        Location at = p.getLocation();
+        at.setYaw(at.getYaw() + deltaYaw);
+        Vector vel = p.getVelocity().clone();
+        float fall = p.getFallDistance();
+        internalTeleport = true;
+        try {
+            p.teleport(at);
+        } finally {
+            internalTeleport = false;
+        }
+        p.setVelocity(vel);
+        p.setFallDistance(fall);
     }
 
     boolean isGhost(Player p) {
@@ -389,7 +436,7 @@ final class PillarsPerks implements Listener, AutoCloseable {
         }
     }
 
-    private void consumeHand(Player p, String serial) {
+    void consumeHand(Player p, String serial) {
         consume(p, EquipmentSlot.HAND, serial);
     }
 
@@ -447,6 +494,11 @@ final class PillarsPerks implements Listener, AutoCloseable {
         if (session.hasStarted()) bots.tick(tick);
         illusions.tick();
         expansion.tick(tick);
+        mobilityPack.tick(tick);
+        terrainPack.tick(tick);
+        combatPack.tick(tick);
+        inventoryPack.tick(tick);
+        statusPack.tick(tick);
         decoys.values()
                 .removeIf(
                         d -> {
@@ -1329,6 +1381,11 @@ final class PillarsPerks implements Listener, AutoCloseable {
     private void playerGone(Player p, boolean keepFreeze) {
         pause.release(p);
         expansion.playerGone(p);
+        mobilityPack.playerGone(p);
+        terrainPack.playerGone(p);
+        combatPack.playerGone(p);
+        inventoryPack.playerGone(p);
+        statusPack.playerGone(p);
         bots.ownerGone(p);
         UUID id = p.getUniqueId();
         endGhost(id, p);
@@ -1388,7 +1445,10 @@ final class PillarsPerks implements Listener, AutoCloseable {
             return;
         }
         // Armor retains native right-click equipping; its effect starts only when actually worn.
-        if (type == PerkType.ANCHOR || type == PerkType.PLANKS || type == PerkType.HAT) {
+        if (type == PerkType.ANCHOR
+                || type == PerkType.PLANKS
+                || type == PerkType.HAT
+                || type == PerkType.VAULT_BOOTS) {
             e.setUseInteractedBlock(Event.Result.DENY);
             e.setUseItemInHand(Event.Result.ALLOW);
             return;
@@ -1405,6 +1465,7 @@ final class PillarsPerks implements Listener, AutoCloseable {
                 || type == PerkType.DRONE
                 || type == PerkType.PUPPET
                 || type == PerkType.STEAL
+                || type == PerkType.GRAPPLE
                 || type == PerkType.SUPER_APPLE
                 || type == PerkType.MILK) {
             e.setUseInteractedBlock(Event.Result.DENY);
@@ -1555,7 +1616,13 @@ final class PillarsPerks implements Listener, AutoCloseable {
                         usedAt.put(p.getUniqueId(), tick);
                         yield false;
                     }
-                    default -> expansion.use(p, type, e);
+                    default ->
+                            expansion.use(p, type, e)
+                                    || mobilityPack.use(p, type, e)
+                                    || terrainPack.use(p, type, e)
+                                    || combatPack.use(p, type, e)
+                                    || inventoryPack.use(p, type, e)
+                                    || statusPack.use(p, type, e);
                 };
         if (success) {
             if (type != PerkType.GRAVITY && type != PerkType.DRONE) consumeHand(p, serial);
@@ -1695,7 +1762,7 @@ final class PillarsPerks implements Listener, AutoCloseable {
                         });
     }
 
-    private Player attacker(Entity e) {
+    Player attacker(Entity e) {
         if (e instanceof Player p) return p;
         if (e instanceof Projectile projectile && projectile.getShooter() instanceof Player p)
             return p;
@@ -2057,6 +2124,11 @@ final class PillarsPerks implements Listener, AutoCloseable {
         bots.close();
         danceFloor.close();
         expansion.close();
+        mobilityPack.close();
+        terrainPack.close();
+        combatPack.close();
+        inventoryPack.close();
+        statusPack.close();
         closed = true;
         ticker.cancel();
         HandlerList.unregisterAll(this);

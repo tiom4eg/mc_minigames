@@ -71,7 +71,7 @@ Each player can own five presets. Names have 1–24 Latin letters, digits, `_` o
 
 ## Perks
 
-`/play pillars perks` or add `perks` to a mode/preset. An ordinary item draw has a 20% default chance (`perks.dropChance`) to become a perk. The 51 ordinary perks have weight 4 each; the four legendary perks have weight 1 (about 0.096% each per default item draw). Tactical shares the perk type, not the item or charges. Sniper Duel's forced opening drops are unchanged. Perk items show glint, localized instructions and remaining charges. Use active items in the main hand unless noted. Admins can grant a perk to themselves during a perks match after countdown with `/pillars perk <id>`.
+`/play pillars perks` or add `perks` to a mode/preset. An ordinary item draw has a 20% default chance (`perks.dropChance`) to become a perk. The 94 ordinary perks have weight 4 each; the six legendary perks have weight 1 (about 0.052% each per default item draw). Tactical shares the perk type, not the item or charges. Sniper Duel's forced opening drops are unchanged. Perk items show glint, localized instructions and remaining charges. Use active items in the main hand unless noted. Admins can grant a perk to themselves during a perks match after countdown with `/pillars perk <id>`.
 
 | ID | Effect and controls |
 | --- | --- |
@@ -130,6 +130,51 @@ Each player can own five presets. Names have 1–24 Latin letters, digits, `_` o
 | `milk` | Drink to block bad events for the rest of the match. |
 | `swapper` | One charge for a 50% chance to swap with a random opponent. |
 | `scaffold` | Right-click a solid floor to build a ten-block scaffolding tower. |
+| `grapple` | Fishing hook pulls you toward a hooked block; three uses. |
+| `dash` | Short horizontal forward dash with a 3 s cooldown; two uses. |
+| `parachute` | 10 s controlled gliding; ends on landing or taking damage. |
+| `beacon_tp` | Place a breakable 25 s beacon, click again to recall. |
+| `rope` | Drop a 16-block weeping vine rope down from a block; two uses. |
+| `vault_boots` | Wear for 15 s of 2-block step height and Speed. |
+| `portal_gun` | Legendary; two shots up to 24 m link a 20 s portal pair. |
+| `orbital_beam` | Legendary; aim up to 64 m for a 3 s warning beam then vertical strike. |
+| `bridge` | Extend a 10-block sandstone bridge ahead step by step; two uses. |
+| `wall` | Raise a temporary 5×3 cobblestone shield wall for 12 s; two uses. |
+| `launchpad` | Place a directional catapult plate for 45 s (three uses). |
+| `ice_patch` | Aim up to 24 m to turn nearby floor into blue ice for 12 s; two uses. |
+| `crumble` | Aim up to 18 m to turn up to 7 connected non-bedrock blocks into falling sand. |
+| `elevator` | Create a 12-block soul-sand water column for 20 s. |
+| `campfire_oasis` | Place a 15 s campfire healing all nearby players. |
+| `web_grenade` | Throw a 5-block temporary cobweb cross for 6 s; two uses. |
+| `bear_trap` | Place a trap (60 s) dealing 2 hearts and tethering an enemy for 3 s; two uses. |
+| `wind_fan` | Push back enemies and reflect projectiles in a cone; three uses. |
+| `boomerang` | 16 m returning arc deals 2.5 hearts and collects drops; three uses. |
+| `mirror_shield` | 3 s slowed stance reflects frontal projectiles and melee hits. |
+| `magnet` | Pull nearby enemies and drops toward a point for 6 s. |
+| `flashbang` | After 1.2 s blinds nearby players looking toward it for 2.5 s. |
+| `water_jet` | 12 m water jet extinguishes fire, nudges enemies and clears fragile blocks; three uses. |
+| `ram_goat` | Summon a screaming goat that rams enemies for 18 s. |
+| `beehive` | Throw a hive releasing 4 angry bees for 15 s. |
+| `snow_turret` | Place a stationary snowman pelting enemies with snowballs for 20 s. |
+| `bat_swarm` | Swarm an aimed opponent's view with 10 bats for 5 s. |
+| `pinata` | Floating llama drops random loot on every hit for 20 s. |
+| `copier` | Duplicate one ordinary offhand item (up to 8 if block). |
+| `enchanter` | Add a random level I–II enchantment to an ordinary offhand item; two uses. |
+| `recycler` | Turn one ordinary offhand item into 16 building blocks; three uses. |
+| `hotbar_scramble` | Shuffle an aimed opponent's 9 hotbar slots; two uses. |
+| `butter_fingers` | Projectile forces a hit opponent to drop their held item. |
+| `tax_collector` | Take 2 blocks from each opponent holding over 10 blocks (up to 12). |
+| `mystery_bundle` | Unpack 3 modest utility consumables. |
+| `shrink_ray` | Shrink aimed opponent (or self while sneaking) to 0.55× for 12 s. |
+| `titan_tonic` | 10 s of 1.55× size, +1.5 m reach, +4 HP and knockback resistance. |
+| `chameleon` | 8 s invisibility broken immediately by combat or building. |
+| `vampire_fang` | 15 s of 40% lifesteal, capped at 4 hearts. |
+| `adrenaline` | 8 s Speed II and Haste II, followed by 2 s Slowness I. |
+| `stone_skin` | 6 s Resistance II and anti-knockback, with Slowness II and no jumping. |
+| `radar` | 10 s actionbar distance/direction tracking to the nearest opponent. |
+| `spin_curse` | Spin an aimed opponent's camera 180 degrees; two uses. |
+| `heavy_curse` | Double an aimed opponent's gravity for 6 s. |
+| `mimic_chest` | Place a 60 s decoy chest that snaps with a small blast when an enemy opens it. |
 
 Perk charges follow traded or stolen items; reconnecting does not refill them. Shuffle replaces perk items but active effects retain their original deadlines. Temporary terrain is cleaned without overwriting existing construction. Unsupported camera runtimes refuse remote camera actions rather than changing game modes.
 
