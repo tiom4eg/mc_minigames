@@ -15,6 +15,7 @@ A Paper plugin for running several minigames side by side. Players queue from a 
 | [The Finals](src/main/java/me/petr1furious/potatominigames/games/finals/README.md) | `/play finals` | Open vaults and fight over cashouts in destructible arenas. |
 | [Counter-Strike](src/main/java/me/petr1furious/potatominigames/games/cs/README.md) | `/play cs` | Bomb defusal, Wingman or Deathmatch on Dust II. |
 | [World of Tanks](src/main/java/me/petr1furious/potatominigames/games/tanks/README.md) | `/play tanks` | Fight with tanks and capture the enemy base. |
+| [PUBG](src/main/java/me/petr1furious/potatominigames/games/pubg/README.md) | `/play pubg` | Drop into the arena, search for gear and outlast every other player. |
 
 ## Playing: queues and the lobby
 

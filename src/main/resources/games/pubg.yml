@@ -1,0 +1,9 @@
+# Battle Royale settings. Managed by `/pubg config`.
+dropSeconds: 15
+lootSeconds: 45
+shrinkSeconds: 150
+
+# Short match for 2–4 starters and solo practice.
+compactDropSeconds: 10
+compactLootSeconds: 25
+compactShrinkSeconds: 75

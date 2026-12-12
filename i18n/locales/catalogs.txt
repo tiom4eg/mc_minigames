@@ -19,3 +19,4 @@ party.magic
 cs
 tanks
 rounds
+pubg
