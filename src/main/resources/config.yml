@@ -89,3 +89,5 @@ queues:
     wingman: {enabled: true, minPlayers: 2, maxPlayers: 10}
   tanks:
     default: {enabled: true, minPlayers: 2, maxPlayers: 12}
+  pubg:
+    default: {enabled: true, minPlayers: 2, maxPlayers: 16}

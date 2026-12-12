@@ -41,6 +41,7 @@ import me.petr1furious.potatominigames.games.finals.FinalsGame;
 import me.petr1furious.potatominigames.games.party.PartyGame;
 import me.petr1furious.potatominigames.games.pillars.PillarsGame;
 import me.petr1furious.potatominigames.games.pillars.PillarsReplays;
+import me.petr1furious.potatominigames.games.pubg.PubgGame;
 import me.petr1furious.potatominigames.games.rounds.RoundsGame;
 import me.petr1furious.potatominigames.games.tanks.TanksGame;
 import me.petr1furious.potatominigames.games.warfare.WarfareGame;
@@ -118,6 +119,7 @@ public final class PotatoMinigamesPlugin extends JavaPlugin {
         sessions.registerGame(finals);
         sessions.registerGame(new CsGame(configs));
         sessions.registerGame(new TanksGame(configs));
+        sessions.registerGame(new PubgGame(configs));
 
         QueueService queues = new QueueService(this, sessions, lobby);
         queues.createQueues(configs);
