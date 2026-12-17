@@ -12,6 +12,7 @@ import java.util.UUID;
 public final class GarticPhoneCheck {
     public static void main(String[] args) throws Exception {
         installStructures();
+        timings();
         chains();
         arenas();
         interactions();
@@ -46,6 +47,34 @@ public final class GarticPhoneCheck {
         System.out.println(
                 "Gartic Phone chains, private rooms, editing controls, queue and pool exclusion"
                         + " passed");
+    }
+
+    private static void timings() {
+        var config =
+                org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+                        new java.io.InputStreamReader(
+                                GarticPhoneCheck.class.getResourceAsStream("/games/party.yml"),
+                                java.nio.charset.StandardCharsets.UTF_8));
+        String key = "garticPhone.buildSeconds";
+        check(
+                config.getInt(key) == 270
+                        && config.getInt("garticPhone.promptSeconds") == 30
+                        && config.getInt("garticPhone.guessSeconds") == 30
+                        && config.getInt("garticPhone.revealSeconds") == 6,
+                "Triple only build time");
+        var saved = new org.bukkit.configuration.file.YamlConfiguration();
+        saved.set(key, 90);
+        check(
+                PartyConfig.migrateGarticTimings(saved) && saved.getInt(key) == 270,
+                "Upgrade old default");
+        saved.set(key, 90);
+        check(
+                !PartyConfig.migrateGarticTimings(saved) && saved.getInt(key) == 90,
+                "Upgrade only once");
+        var custom = new org.bukkit.configuration.file.YamlConfiguration();
+        custom.set(key, 120);
+        PartyConfig.migrateGarticTimings(custom);
+        check(custom.getInt(key) == 120, "Keep custom build time");
     }
 
     private static void interactions() throws Exception {
@@ -184,7 +213,7 @@ public final class GarticPhoneCheck {
         check(!insideFlow.isCancelled(), "Water and lava can flow inside the build volume");
         var outsideFlow =
                 new org.bukkit.event.block.BlockFromToEvent(
-                        world.block(10, 81, 5), org.bukkit.block.BlockFace.EAST);
+                        world.block(26, 81, 5), org.bukkit.block.BlockFace.EAST);
         session.onFluidFlow(outsideFlow);
         check(outsideFlow.isCancelled(), "Fluids cannot leave the build volume");
         var insidePiston =
@@ -196,8 +225,8 @@ public final class GarticPhoneCheck {
         check(!insidePiston.isCancelled(), "Pistons work inside the build volume");
         var outsidePiston =
                 new org.bukkit.event.block.BlockPistonExtendEvent(
-                        world.block(9, 81, 5),
-                        List.of(world.block(10, 81, 5)),
+                        world.block(25, 81, 5),
+                        List.of(world.block(26, 81, 5)),
                         org.bukkit.block.BlockFace.EAST);
         session.onPistonExtend(outsidePiston);
         check(outsidePiston.isCancelled(), "Pistons cannot push blocks outside the build volume");
@@ -223,7 +252,7 @@ public final class GarticPhoneCheck {
                         new org.bukkit.util.Vector());
         session.onDispense(dispense);
         check(!dispense.isCancelled(), "Dispensers can place fluids and blocks inside the plot");
-        var edgeDispenser = world.block(10, 81, 5);
+        var edgeDispenser = world.block(26, 81, 5);
         edgeDispenser.setBlockData(dispenserData, false);
         var outsideDispense =
                 new org.bukkit.event.block.BlockDispenseEvent(
@@ -271,6 +300,15 @@ public final class GarticPhoneCheck {
                         java.util.Map.of(8, new MenuBlock(org.bukkit.Material.OAK_STAIRS)));
         session.onInventoryDrag(drag);
         check(!drag.isCancelled(), "Allow native Creative inventory dragging");
+        var prop = addEntity(world, 5, 81, false);
+        var use = new org.bukkit.event.player.PlayerInteractEntityEvent(player, prop);
+        session.onPlayerInteractEntity(use);
+        check(!use.isCancelled(), "Builders can equip stands and fill frames");
+        var attack =
+                new io.papermc.paper.event.player.PrePlayerAttackEntityEvent(player, prop, true);
+        session.onPrePlayerAttackEntity(attack);
+        check(attack.isCancelled() && world.entities.isEmpty(), "Builders can remove props");
+        var locked = addEntity(world, 6, 81, false);
         var ready = new org.bukkit.event.player.PlayerSwapHandItemsEvent(player, null, null);
         session.onSwapHandItems(ready);
         check(
@@ -278,6 +316,11 @@ public final class GarticPhoneCheck {
                 "Shift+F marks a build ready without reserving a hotbar slot");
         session.onFluidFlow(insideFlow);
         check(insideFlow.isCancelled(), "Ready builds stop further fluid propagation");
+        var lockedUse = new org.bukkit.event.player.PlayerInteractEntityEvent(player, locked);
+        session.onPlayerInteractEntity(lockedUse);
+        session.onPrePlayerAttackEntity(
+                new io.papermc.paper.event.player.PrePlayerAttackEntityEvent(player, locked, true));
+        check(lockedUse.isCancelled() && world.entities.size() == 1, "Ready builds lock entities");
         session.onInventoryClick(creativePick);
         check(creativePick.isCancelled(), "Ready players cannot obtain more Creative items");
         session.onInventoryDrag(drag);
@@ -358,6 +401,32 @@ public final class GarticPhoneCheck {
         throw new NoSuchFieldException(name);
     }
 
+    private static org.bukkit.entity.Entity addEntity(
+            PartyArenaCheck.WorldMap world, int x, int y, boolean player) {
+        var entity =
+                (org.bukkit.entity.Entity)
+                        java.lang.reflect.Proxy.newProxyInstance(
+                                GarticPhoneCheck.class.getClassLoader(),
+                                new Class[] {
+                                    player
+                                            ? org.bukkit.entity.Player.class
+                                            : org.bukkit.entity.Entity.class
+                                },
+                                (o, m, a) ->
+                                        switch (m.getName()) {
+                                            case "getLocation" ->
+                                                    new org.bukkit.Location(
+                                                            world.world, x + 0.5, y, 3.5);
+                                            case "remove" -> {
+                                                world.entities.removeIf(e -> e == o);
+                                                yield null;
+                                            }
+                                            default -> throw new AssertionError(m.getName());
+                                        });
+        world.entities.add(entity);
+        return entity;
+    }
+
     private static void arenas() {
         var world = new PartyArenaCheck.WorldMap();
         UUID a = new UUID(0, 1), b = new UUID(0, 2);
@@ -365,39 +434,57 @@ public final class GarticPhoneCheck {
         arena.build();
         var first = arena.spawn(a);
         var second = arena.spawn(b);
-        check(first.distance(second) > 20, "Private rooms are separated");
+        check(first.distance(second) > 37, "Private rooms are separated");
         check(
                 world.block(first.getBlockX(), 80, first.getBlockZ()).getType()
                         == org.bukkit.Material.SMOOTH_QUARTZ,
                 "Spawn has a safe floor outside the build area");
         check(!arena.inside(a, second), "Players cannot enter a neighbor's room");
         check(!arena.editable(a, world.block(0, 80, 0)), "Protect the room floor");
-        check(!arena.editable(a, world.block(0, 89, 0)), "Protect the room ceiling");
+        check(!arena.editable(a, world.block(0, 131, 0)), "Protect the room ceiling");
         check(arena.editable(a, world.block(0, 81, 0)), "Allow the first build cell");
-        check(arena.editable(a, world.block(10, 88, 10)), "Allow the far top build cell");
-        check(!arena.editable(a, world.block(11, 81, 0)), "Reject outside-volume placement");
+        check(arena.editable(a, world.block(26, 130, 26)), "Allow the far top build cell");
+        check(
+                !arena.editable(a, world.block(27, 81, 0))
+                        && !arena.editable(a, world.block(0, 81, 27)),
+                "Reject outside-volume placement");
         world.block(0, 81, 0).setType(org.bukkit.Material.RED_CONCRETE);
-        world.block(10, 88, 10).setType(org.bukkit.Material.GLASS);
+        world.block(26, 130, 26).setType(org.bukkit.Material.GLASS);
         var snapshot = arena.capture(a);
 
         arena.show(b, snapshot);
         check(
-                world.block(32, 81, 0).getType() == org.bukkit.Material.RED_CONCRETE
-                        && world.block(42, 88, 10).getType() == org.bukkit.Material.GLASS,
+                world.block(48, 81, 0).getType() == org.bukkit.Material.RED_CONCRETE
+                        && world.block(74, 130, 26).getType() == org.bukkit.Material.GLASS,
                 "Rotate complete builds into another private room");
         arena.show(a, null);
         check(
                 world.block(0, 81, 0).getType() == org.bukkit.Material.AIR
-                        && world.block(32, 81, 0).getType() == org.bukkit.Material.RED_CONCRETE,
+                        && world.block(48, 81, 0).getType() == org.bukkit.Material.RED_CONCRETE,
                 "Clear without losing history");
         var stairs =
                 PartyArenaCheck.blockData(
                         "minecraft:oak_stairs[facing=east,half=top,shape=straight,waterlogged=false]");
         world.block(2, 81, 2).setBlockData(stairs, false);
+        var viewer = addEntity(world, 3, 130, true);
+        var floating = addEntity(world, 4, 105, false);
+        addEntity(world, 47, 81, false);
         var detailed = arena.capture(a);
+        check(
+                detailed.getSize().getBlockY() == 25,
+                "Keep high entities while trimming empty air above them");
         arena.show(b, detailed);
         check(
-                world.block(34, 81, 2).getBlockData().getAsString().equals(stairs.getAsString()),
+                world.entities.size() == 2
+                        && world.entities.get(0) == viewer
+                        && world.entities.get(1) == floating,
+                "Clear stray entities on the destination walkway only");
+        arena.show(a, null);
+        check(
+                world.entities.size() == 1 && world.entities.getFirst() == viewer,
+                "Never remove players");
+        check(
+                world.block(50, 81, 2).getBlockData().getAsString().equals(stairs.getAsString()),
                 "Snapshots preserve orientation and slab/stair properties");
         check(
                 world.block(-3, 84, 0).getType() == org.bukkit.Material.WHITE_CONCRETE,
@@ -439,6 +526,7 @@ public final class GarticPhoneCheck {
                         (o, m, a) -> {
                             if (!m.getName().equals("createStructure"))
                                 throw new AssertionError(m.getName());
+                            var capturedSize = new org.bukkit.util.BlockVector[1];
                             var saved =
                                     new java.util.HashMap<
                                             String, org.bukkit.block.data.BlockData>();
@@ -446,18 +534,22 @@ public final class GarticPhoneCheck {
                                     GarticPhoneCheck.class.getClassLoader(),
                                     new Class[] {org.bukkit.structure.Structure.class},
                                     (structure, method, args) -> {
+                                        if (method.getName().equals("getSize"))
+                                            return capturedSize[0];
                                         if (method.getName().equals("fill")) {
                                             var origin = (org.bukkit.Location) args[0];
                                             var size = (org.bukkit.util.BlockVector) args[1];
                                             check(
-                                                    size.getBlockX() == 11
-                                                            && size.getBlockY() == 8
-                                                            && size.getBlockZ() == 11
-                                                            && Boolean.FALSE.equals(args[2]),
-                                                    "Capture exactly the plot, without entities");
-                                            for (int x = 0; x < 11; x++)
-                                                for (int y = 0; y < 8; y++)
-                                                    for (int z = 0; z < 11; z++)
+                                                    size.getBlockX() == 27
+                                                            && size.getBlockY() >= 1
+                                                            && size.getBlockY() <= 50
+                                                            && size.getBlockZ() == 27
+                                                            && Boolean.TRUE.equals(args[2]),
+                                                    "Capture plot with entities");
+                                            capturedSize[0] = size;
+                                            for (int x = 0; x < size.getBlockX(); x++)
+                                                for (int y = 0; y < size.getBlockY(); y++)
+                                                    for (int z = 0; z < size.getBlockZ(); z++)
                                                         saved.put(
                                                                 x + ":" + y + ":" + z,
                                                                 origin.getWorld()
@@ -474,7 +566,7 @@ public final class GarticPhoneCheck {
                                         if (method.getName().equals("place")) {
                                             var origin = (org.bukkit.Location) args[0];
                                             check(
-                                                    Boolean.FALSE.equals(args[1])
+                                                    Boolean.TRUE.equals(args[1])
                                                             && args[2]
                                                                     == org.bukkit.block.structure
                                                                             .StructureRotation.NONE
@@ -482,8 +574,8 @@ public final class GarticPhoneCheck {
                                                                     == org.bukkit.block.structure
                                                                             .Mirror.NONE
                                                             && args[5].equals(1f),
-                                                    "Restore full snapshots without rotation,"
-                                                            + " omissions or entities");
+                                                    "Restore snapshots with entities and no"
+                                                            + " rotation");
                                             saved.forEach(
                                                     (cell, data) -> {
                                                         String[] c = cell.split(":");

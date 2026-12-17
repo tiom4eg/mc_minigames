@@ -13,7 +13,7 @@ public final class PartyConfig {
             bag.define("garticPhone.promptSeconds", PropertyCodec.INT, 30)
                     .validate(n -> n >= 10 && n <= 120);
     public final Property<Integer> garticBuildSeconds =
-            bag.define("garticPhone.buildSeconds", PropertyCodec.INT, 90)
+            bag.define("garticPhone.buildSeconds", PropertyCodec.INT, 270)
                     .validate(n -> n >= 20 && n <= 300);
     public final Property<Integer> garticGuessSeconds =
             bag.define("garticPhone.guessSeconds", PropertyCodec.INT, 30)
@@ -160,10 +160,19 @@ public final class PartyConfig {
                     .validate(n -> n >= 10 && n <= 120);
 
     public PartyConfig(ConfigRegistry configs) {
-        if (migrateMinersTimings(configs.file("games/party.yml")))
-            configs.saveFile("games/party.yml");
-        configs.hide("games/party.yml", "miners.timingVersion");
+        var config = configs.file("games/party.yml");
+        boolean changed = migrateMinersTimings(config);
+        changed |= migrateGarticTimings(config);
+        if (changed) configs.saveFile("games/party.yml");
+        configs.hide("games/party.yml", "miners.timingVersion", "garticPhone.timingVersion");
         configs.register(bag, "games/party.yml", "");
+    }
+
+    static boolean migrateGarticTimings(ConfigurationSection config) {
+        if (config.getInt("garticPhone.timingVersion", 0) >= 1) return false;
+        upgradeTiming(config, "garticPhone.buildSeconds", 90, 270);
+        config.set("garticPhone.timingVersion", 1);
+        return true;
     }
 
     /** Upgrade the previous defaults once; preserve custom server timings. */

@@ -1,7 +1,8 @@
 # Timings are starting values for playtesting. Changes apply next session.
 garticPhone:
   promptSeconds: 30
-  buildSeconds: 90
+  buildSeconds: 270
+  timingVersion: 1
   guessSeconds: 30
   revealSeconds: 6
 survival:

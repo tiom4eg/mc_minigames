@@ -222,6 +222,7 @@ public final class PartyArenaCheck {
     }
 
     static final class WorldMap {
+        final List<org.bukkit.entity.Entity> entities = new ArrayList<>();
         final Map<String, Material> blocks = new HashMap<>();
         final Map<String, org.bukkit.block.data.BlockData> data = new HashMap<>();
         final World world =
@@ -232,7 +233,30 @@ public final class PartyArenaCheck {
                                 (proxy, m, a) ->
                                         switch (m.getName()) {
                                             case "getBlockAt" ->
-                                                    block((int) a[0], (int) a[1], (int) a[2]);
+                                                    a[0] instanceof Location at
+                                                            ? block(
+                                                                    at.getBlockX(),
+                                                                    at.getBlockY(),
+                                                                    at.getBlockZ())
+                                                            : block(
+                                                                    (int) a[0],
+                                                                    (int) a[1],
+                                                                    (int) a[2]);
+                                            case "getType" ->
+                                                    blocks.getOrDefault(
+                                                            a[0] + ":" + a[1] + ":" + a[2],
+                                                            Material.AIR);
+                                            case "getNearbyEntities" ->
+                                                    entities.stream()
+                                                            .filter(
+                                                                    e ->
+                                                                            ((org.bukkit.util
+                                                                                                    .BoundingBox)
+                                                                                            a[0])
+                                                                                    .contains(
+                                                                                            e.getLocation()
+                                                                                                    .toVector()))
+                                                            .toList();
                                             case "setSpawnLocation" -> true;
                                             case "equals" -> proxy == a[0];
                                             case "hashCode" -> System.identityHashCode(proxy);

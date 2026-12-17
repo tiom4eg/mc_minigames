@@ -1,6 +1,7 @@
 package me.petr1furious.potatominigames.games.party;
 
 import io.papermc.paper.event.player.AsyncChatEvent;
+import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 
 import me.petr1furious.potatominigames.core.game.SessionServices;
 import me.petr1furious.potatominigames.i18n.I18n;
@@ -10,12 +11,16 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 import org.bukkit.*;
 import org.bukkit.block.Block;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.*;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
@@ -53,7 +58,6 @@ final class GarticPhoneSession extends PartySurvivalSession {
         arena = new GarticPhoneArena(world, roster);
         arena.build();
         chatPlayers = Set.copyOf(roster);
-        world.setDifficulty(Difficulty.PEACEFUL);
         world.setGameRule(GameRules.ADVANCE_TIME, false);
     }
 
@@ -314,6 +318,33 @@ final class GarticPhoneSession extends PartySurvivalSession {
                                     id, event.getClickedBlock().getRelative(event.getBlockFace()))))
                 event.setCancelled(true);
         }
+    }
+
+    @Override
+    public void onPlayerInteractEntity(PlayerInteractEntityEvent event) {
+        if (!canEditEntity(event.getPlayer(), event.getRightClicked())) event.setCancelled(true);
+    }
+
+    @Override
+    public void onPrePlayerAttackEntity(PrePlayerAttackEntityEvent event) {
+        event.setCancelled(true);
+        if (canEditEntity(event.getPlayer(), event.getAttacked())) event.getAttacked().remove();
+    }
+
+    private boolean canEditEntity(Player player, Entity entity) {
+        return !(entity instanceof Player)
+                && building(player)
+                && arena.editable(player.getUniqueId(), entity.getLocation().getBlock());
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPlotMob(CreatureSpawnEvent event) {
+        if (!(event.getEntity() instanceof Mob mob) || !world.equals(mob.getWorld())) return;
+        // Keep spawn-egg mobs in the scene, including during guessing and replay.
+        mob.setAI(false);
+        mob.setCollidable(false);
+        mob.setRemoveWhenFarAway(false);
+        MobCountSession.preventDaylightBurn(mob);
     }
 
     @Override

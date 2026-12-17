@@ -42,9 +42,11 @@ Set `partyGames.modes` to comma-separated eligible mode IDs and `partyGames.roun
 
 `/play party gartic_phone` is standalone for 2–12 players and excluded from Party Games pools. Write a private prompt in chat, then alternate building the latest text and guessing the latest build. Chains rotate one player each turn; only the previous contribution is visible. Play one turn per player (at least three in practice and two-player games), then reveal chains and authors in order. There is no winner or points.
 
-In the private **11×8×11** Creative plot, use **E**, pick-block and an unrestricted hotbar. Press **Sneak + swap hands** (Shift+F) to lock your build. Snapshots retain block states, signs and container contents. Chat answers lock immediately and are limited to 120 characters. Ready players can finish a turn early together. On timeout missing prompts get a starter, unfinished builds are saved, and missing guesses are marked. Leaving withdraws you; reconnect to spectate.
+Each private Creative plot measures **27×27 blocks** with **50 blocks of build height**. Use **E**, pick-block and an unrestricted hotbar. Press **Sneak + swap hands** (Shift+F) to lock your build. Both manual and timed submissions preserve block states, signs, container contents and entities inside the plot, including mobs, armor stands and item frames. Players are excluded. Chat answers lock immediately and are limited to 120 characters. Ready players can finish a turn early together. On timeout missing prompts get a starter, unfinished builds are saved, and missing guesses are marked. Leaving withdraws you; reconnect to spectate.
 
-`garticPhone.promptSeconds`, `buildSeconds`, `guessSeconds`, `revealSeconds` default to 30/90/30/6 respectively, with reveal counted per contribution.
+Mobs stay in place. Left-click an entity in your plot to remove it while building. Once you submit, the scene is locked for guessing and replay.
+
+`garticPhone.promptSeconds`, `buildSeconds`, `guessSeconds`, `revealSeconds` default to 30/270/30/6 respectively, with reveal counted per contribution. The first upgrade changes the former 90-second build default to 270 seconds and preserves other configured durations.
 
 ## PvP and Sumo
 
