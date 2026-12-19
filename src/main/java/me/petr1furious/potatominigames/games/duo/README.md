@@ -37,18 +37,18 @@ In a race each pair gets its own kitchen and the same recipe sequence. Difficult
 
 ### Mechanic and Dispatcher / Механик и диспетчер
 
-Use `/play duo mechanic`. Complete eight different panels in six minutes. The mechanic sees the instruments and operates the console. The dispatcher has the private manual. The two players switch roles after each success. Right-click to edit, use ↶ to undo or × to clear, then submit the entire panel with ✓. A wrong submission clears the input and locks the same panel for five seconds. The game gives no feedback on individual choices.
+Use `/play duo mechanic`. Both players operate private consoles. Complete seven tasks in eight minutes. Talk in chat or voice, right-click a labeled button and have either player press ✓ to check the shared result. ↶ undoes the last move by either player. ? repeats your role hint. A failed check counts one mistake, keeps the settings and gives a hint. Players swap roles after each completed task. Steps within a task keep the same roles.
 
-In a race the pairs solve identical panels independently. First to eight wins. At timeout compare solved panels, then fewer errors. Equal results draw.
+The first three stages each draw two different tasks from four. The time estimates below share one countdown. Finishing early saves time for the reactor.
 
-Each stage draws two distinct panels from its three options. Layouts, parameters and target patterns change each match.
+| Stage | Suggested time | Tasks |
+| --- | --- | --- |
+| I. Calibration | 1 min | **Priority** pairs a requested letter with its wire. **Mirror** reflects each partner’s signal. **Frequencies** tunes two private pairs of dials. **Two masks** combines row and column flips using partial patterns. |
+| II. Diagnostics | 2 min | **Patch bay** probes wires to find the right lamp and socket. **Matrix** finds a shared dot by selecting its row and column. **Maze** guides a robot through remote gates. **Pulses** records two independent readings on a looping clock. |
+| III. Repairs | 3 min | **Load bank** routes six modules to three lines. **Conveyor** splits neighboring swaps across consoles. **Relays** flips crosses on the opposite panel. **Gears** links the wheels driven by A. |
+| IV. Emergency | 2 min | **Reactor** balances power and cooling on three lines. Each increase adds two to one reading and subtracts one from the other. Match all six targets together. |
 
-| Stage | Panels |
-| --- | --- |
-| 1 | **Priority** orders the six available letters by a longer list. **Mirror** reflects a bitmap along the specified direction. **Frequencies** tunes three decimal dials relative to a reference. |
-| 2 | **Patch bay** joins two halves of a wiring diagram. **Load bank** matches both module count and total power. **Two masks** lights only the cells where the private grids differ. |
-| 3 | **Maze** combines endpoints with a separate 5×5 map in up to twelve moves. **Conveyor** rotates overlapping triples of letters. **Pulses** records four values from a cycling clock. |
-| 4 | **Matrix** uses letter rows and successive columns. **Relays** toggles a light and its horizontal and vertical neighbors. **Gears** moves coupled six-position dials. |
+Racing pairs receive identical tasks with independent controls. First to finish wins. On timeout, compare completed tasks, then fewer mistakes. Equal results draw.
 
 ## Operations
 

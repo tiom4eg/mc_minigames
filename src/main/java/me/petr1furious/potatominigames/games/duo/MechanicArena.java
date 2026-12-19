@@ -17,7 +17,7 @@ final class MechanicArena {
     private static final int Y = 80;
     private static final int CONTROLS = 12;
     private final TextDisplay[][] keys = new TextDisplay[2][CONTROLS];
-    private static final String[] OPERATIONS = {"↶", "×", "✓"};
+    private static final String[] OPERATIONS = {"↶", "?", "✓"};
     private final World world;
     private final int offset;
     private final List<TextDisplay> labels = new ArrayList<>();
@@ -73,7 +73,7 @@ final class MechanicArena {
                                     label.setBrightness(new Display.Brightness(15, 15));
                                     label.setShadowed(true);
                                     var transform = label.getTransformation();
-                                    transform.getScale().set(1.85f);
+                                    transform.getScale().set(1.62f);
                                     label.setTransformation(transform);
                                 });
                 labels.add(keys[side][key]);
@@ -102,43 +102,35 @@ final class MechanicArena {
         return -1;
     }
 
-    private Material surface(MechanicPanel panel, int key) {
+    private Material surface(MechanicPanel panel, boolean mechanic, int key) {
         if (key == MechanicRound.SUBMIT) return Material.GREEN_CONCRETE;
-        if (key == MechanicRound.CLEAR) return Material.RED_CONCRETE;
+        if (key == MechanicRound.HELP) return Material.BLUE_CONCRETE;
         if (key == MechanicRound.UNDO) return Material.ORANGE_CONCRETE;
-        if (panel.lit(key)) return Material.LIME_CONCRETE;
+        if (panel.lit(mechanic, key)) return Material.LIME_CONCRETE;
         return switch (panel.kind) {
-            case PRIORITY -> Material.BLUE_CONCRETE;
+            case MASK, MATRIX, RELAYS -> Material.BLACK_CONCRETE;
             case CLOCK -> Material.MAGENTA_CONCRETE;
-            case MATRIX -> Material.PURPLE_CONCRETE;
-            case MAZE -> Material.CYAN_CONCRETE;
-            case POWER -> Material.WAXED_CUT_COPPER;
-            case SOCKETS ->
-                    Character.isDigit(panel.key(key, 0).charAt(0))
-                            ? Material.ORANGE_CONCRETE
-                            : Material.BLUE_CONCRETE;
-            case SORT, TUNER, GEARS -> key < 4 ? Material.CYAN_CONCRETE : Material.PURPLE_CONCRETE;
-            case MASK, MIRROR, RELAYS -> Material.BLACK_CONCRETE;
+            default -> mechanic ? Material.CYAN_CONCRETE : Material.WAXED_CUT_COPPER;
         };
     }
 
     void update(MechanicRound game, long tick) {
         MechanicPanel panel = game.panel();
         for (int side = 0; side < 2; side++) {
+            boolean mechanic = side == game.mechanic();
             int mid = center(side);
             for (int i = 0; i < MechanicRound.PANELS; i++) {
-                put(
-                        mid + (i < 4 ? -3 : 3),
-                        4 - i % 4,
-                        -2,
-                        i < game.solved() ? Material.SEA_LANTERN : Material.GRAY_CONCRETE);
+                Block lamp = world.getBlockAt(mid + (i < 4 ? -3 : 3), Y + 4 - i % 4, -2);
+                Material color =
+                        i < game.solved()
+                                ? Material.SEA_LANTERN
+                                : i == game.solved() ? Material.GOLD_BLOCK : Material.GRAY_CONCRETE;
+                if (lamp.getType() != color) lamp.setType(color, false);
             }
             for (int k = 0; k < CONTROLS; k++) {
-                String label =
-                        side != game.mechanic()
-                                ? ""
-                                : k < 9 ? panel.key(k, tick) : OPERATIONS[k - 9];
-                var material = label.isEmpty() ? Material.DEEPSLATE_TILES : surface(panel, k);
+                String label = k < 9 ? panel.key(mechanic, k, tick) : OPERATIONS[k - 9];
+                var material =
+                        label.isEmpty() ? Material.DEEPSLATE_TILES : surface(panel, mechanic, k);
                 Block b = world.getBlockAt(mid + column(k), Y + row(k), -2);
                 if (b.getType() != material) b.setType(material, false);
                 keys[side][k].text(Component.text(label, NamedTextColor.WHITE));
@@ -147,8 +139,11 @@ final class MechanicArena {
     }
 
     void clock(MechanicRound game, long tick) {
-        keys[game.mechanic()][4].text(
-                Component.text(game.panel().key(4, tick), NamedTextColor.WHITE));
+        for (int side = 0; side < 2; side++)
+            keys[side][4].text(
+                    Component.text(
+                            game.panel().key(side == game.mechanic(), 4, tick),
+                            NamedTextColor.WHITE));
     }
 
     void close() {

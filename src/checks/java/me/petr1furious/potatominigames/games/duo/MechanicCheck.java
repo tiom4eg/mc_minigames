@@ -9,274 +9,361 @@ import net.kyori.adventure.text.Component;
 
 import java.util.*;
 
-/** Solve from visible labels and the two private screens, without consulting any target state. */
+/** Play both roles from the two visible readouts, button labels and lights. */
 public final class MechanicCheck {
     private static void check(boolean ok, String why) {
         if (!ok) throw new AssertionError(why);
     }
 
-    private static int button(MechanicPanel p, char label) {
-        for (int i = 0; i < 9; i++) if (p.key(i, 0).equals(String.valueOf(label))) return i;
-        throw new AssertionError("No key " + label);
+    private final MechanicRound game, rival;
+    private long tick;
+    private boolean usedMechanic, usedDispatcher;
+
+    private MechanicCheck(int seed) {
+        game = new MechanicRound(new Random(seed));
+        rival = new MechanicRound(new Random(seed));
     }
 
-    private static int bits(List<String> rows) {
-        String text = String.join("", rows).replace(" ", "");
+    private String value(boolean m, String label) {
+        return game.panel().view(m).stream()
+                .filter(r -> r.label().equals(label))
+                .findFirst()
+                .orElseThrow()
+                .value();
+    }
+
+    private List<String> rows(boolean m) {
+        return game.panel().view(m).stream()
+                .filter(r -> r.label().equals("grid"))
+                .map(r -> r.value().replace(" ", ""))
+                .toList();
+    }
+
+    private int[] values(boolean m, String label) {
+        return Arrays.stream(value(m, label).split(" ")).mapToInt(Integer::parseInt).toArray();
+    }
+
+    private String button(boolean m, int k) {
+        return game.panel().key(m, k, tick);
+    }
+
+    private int seat(boolean m) {
+        return m ? game.mechanic() : 1 - game.mechanic();
+    }
+
+    private void move(boolean m, int k) {
+        check(!button(m, k).isEmpty(), "unlabeled button");
+        int side = seat(m);
+        check(game.press(side, k, tick) == EDIT, "edit " + game.panel().kind + " " + k + " " + m);
+        check(rival.press(side, k, tick) == EDIT, "rival edit");
+        tick += 5;
+        usedMechanic |= m;
+        usedDispatcher |= !m;
+    }
+
+    private int lights(boolean m) {
         int bits = 0;
-        for (int i = 0; i < 9; i++) if (text.charAt(i) == '1') bits |= 1 << i;
+        for (int i = 0; i < 9; i++) if (game.panel().lit(m, i)) bits |= 1 << i;
         return bits;
     }
 
-    private static int relay(int target) {
-        for (int presses = 0; presses < 512; presses++) {
-            int state = 0;
-            for (int i = 0; i < 9; i++)
-                if ((presses & (1 << i)) != 0)
-                    for (int j = 0; j < 9; j++)
-                        if (Math.abs(i / 3 - j / 3) + Math.abs(i % 3 - j % 3) <= 1) state ^= 1 << j;
-            if (state == target) return presses;
-        }
-        throw new AssertionError("No relay solution");
-    }
-
-    private static int coord(String label) {
-        return label.charAt(0) - 'A' + 5 * (label.charAt(1) - '1');
-    }
-
-    private static String path(MechanicPanel p) {
-        String[] endpoints = p.instruments.getFirst().split(" → ");
-        int from = coord(endpoints[0]), to = coord(endpoints[1]);
-        var queue = new ArrayDeque<Integer>();
-        var routes = new String[25];
-        routes[from] = "";
-        queue.add(from);
-        while (!queue.isEmpty()) {
-            int k = queue.remove();
-            if (k == to) return routes[k];
-            for (int direction : new int[] {1, 3, 5, 7}) {
-                int x = k % 5 + (direction % 3 - 1), y = k / 5 + (direction / 3 - 1);
-                if (x < 0 || x >= 5 || y < 0 || y >= 5 || routes[y * 5 + x] != null) continue;
-                if (p.manual.get(y + 1).replace(" ", "").charAt(x + 1) == '1') continue;
-                routes[y * 5 + x] = routes[k] + direction;
-                queue.add(y * 5 + x);
-            }
-        }
-        throw new AssertionError("Disconnected maze");
-    }
-
-    private static String rotations(String initial, String target) {
-        var queue = new ArrayDeque<String>();
-        var paths = new HashMap<String, String>();
-        queue.add(initial);
-        paths.put(initial, "");
-        while (!queue.isEmpty()) {
-            String s = queue.remove();
-            if (s.equals(target)) return paths.get(s);
-            for (int index = 0; index < 4; index++) {
-                String next =
-                        s.substring(0, index)
-                                + s.substring(index + 1, index + 3)
-                                + s.charAt(index)
-                                + s.substring(index + 3);
-                if (paths.putIfAbsent(next, paths.get(s) + index) == null) queue.add(next);
-            }
-        }
-        throw new AssertionError("Unreachable conveyor order");
-    }
-
-    private static List<Integer> solution(MechanicPanel p) {
-        var keys = new ArrayList<Integer>();
-        int mask = 0;
-        switch (p.kind) {
+    private void solve() {
+        switch (game.panel().kind) {
             case PRIORITY -> {
-                for (char label : p.manual.getFirst().toCharArray())
-                    for (int i = 0; i < 6; i++) if (p.key(i, 0).equals("" + label)) keys.add(i);
+                int request = value(false, "request").charAt(0) - 'A';
+                move(true, 3 + request);
+                move(false, 2 + rows(true).get(request).charAt(2) - '0');
             }
-            case TUNER, GEARS -> {
-                boolean gears = p.kind == MechanicPanel.Kind.GEARS;
-                int base = gears ? 0 : Integer.parseInt(p.instruments.getFirst().substring(4));
-                int previous = 0;
-                String[] dials = p.display().split("  ");
-                for (int i = 0; i < dials.length; i++) {
-                    int required =
-                            base + Integer.parseInt(p.manual.get(i).substring(gears ? 4 : 8));
-                    int shift =
-                            Math.floorMod(
-                                    required - Integer.parseInt(dials[i].substring(1)) - previous,
-                                    gears ? 6 : 10);
-                    for (int n = 0; n < shift; n++) keys.add(i);
-                    previous = gears ? shift : 0;
+            case MIRROR -> {
+                for (boolean m : List.of(false, true)) {
+                    int s = Integer.parseInt(value(!m, "signal")) - 1;
+                    int row = s / 3, col = s % 3;
+                    move(
+                            m,
+                            value(m, "axis").contains("←")
+                                    ? row * 3 + 2 - col
+                                    : (2 - row) * 3 + col);
                 }
             }
+            case TUNER -> {
+                for (boolean m : List.of(false, true)) {
+                    int[] targets = values(!m, "partnerGoal"), v = values(m, "mine");
+                    for (int i = 0; i < 2; i++) {
+                        int delta = Math.floorMod(targets[i] - v[i], 10);
+                        for (int j = 0; j < delta / 3; j++) move(m, i + 3);
+                        for (int j = 0; j < delta % 3; j++) move(m, i);
+                    }
+                }
+            }
+            case MASK -> {
+                String a = String.join("", rows(true)), b = String.join("", rows(false));
+                int goal = 0;
+                for (int i = 0; i < 9; i++)
+                    if (a.charAt(i) == '●' || b.charAt(i) == '●') goal |= 1 << i;
+                for (int r = 1; r < 7; r++)
+                    for (int c = 1; c < 7; c++) {
+                        int bits = 0;
+                        for (int i = 0; i < 9; i++)
+                            if ((((r >> (i / 3)) ^ (c >> (i % 3))) & 1) == 1) bits |= 1 << i;
+                        if (bits != goal) continue;
+                        for (int i = 0; i < 3; i++) {
+                            if ((r & 1 << i) != 0) move(true, 3 * i);
+                            if ((c & 1 << i) != 0) move(false, i);
+                        }
+                        check(lights(true) == goal && lights(false) == goal, "shared mask");
+                        return;
+                    }
+                throw new AssertionError("unreachable mask");
+            }
             case SOCKETS -> {
-                for (int i = 3; i >= 0; i--) {
-                    keys.add(button(p, (char) ('A' + i)));
-                    int socket = p.manual.get(i).charAt(4) - 'E';
-                    keys.add(button(p, p.instruments.get(socket).charAt(4)));
+                int target = Integer.parseInt(value(false, "wantedLamp"));
+                for (int k : List.of(0, 1, 3, 4)) {
+                    move(false, k);
+                    if (Integer.parseInt(value(true, "lamp")) == target) break;
+                }
+                int index = rows(true).get(target - 1).charAt(2) - 'A';
+                move(true, index + index / 2);
+            }
+            case MATRIX -> {
+                var a = rows(true);
+                var b = rows(false);
+                int found = 0;
+                for (int r = 1; r <= 3; r++)
+                    for (int c = 1; c <= 3; c++)
+                        if (a.get(r).charAt(c) == '●' && b.get(r).charAt(c) == '●') {
+                            move(true, 3 * (r - 1));
+                            move(false, c - 1);
+                            found++;
+                        }
+                check(found == 1, "unique shared cell");
+            }
+            case MAZE -> maze();
+            case CLOCK -> {
+                for (boolean m : List.of(false, true)) {
+                    long start = tick;
+                    while (!button(m, 4).equals(value(!m, "partnerGoal"))) {
+                        tick++;
+                        check(tick - start <= 240, "clock cycles");
+                    }
+                    move(m, 4);
                 }
             }
             case POWER -> {
-                int count = Integer.parseInt(p.manual.getFirst().substring(2));
-                int target = Integer.parseInt(p.manual.getLast().substring(2));
-                for (int i = 0; i < 512; i++)
-                    if (Integer.bitCount(i) == count) {
-                        int sum = 0;
-                        for (int k = 0; k < 9; k++)
-                            if ((i & (1 << k)) != 0) sum += Integer.parseInt(p.key(k, 0));
-                        if (sum == target) {
-                            mask = i;
-                            break;
-                        }
-                    }
+                int[] weights = new int[6], targets = new int[3];
+                for (int i = 0; i < 6; i++) weights[i] = Integer.parseInt(button(true, i));
+                for (int i = 0; i < 3; i++)
+                    targets[i] = Integer.parseInt(rows(false).get(i).split("[/×]")[1]);
+                check(game.press(seat(true), 0, tick) == BLOCKED, "select a line first");
+                check(assign(weights, targets, 0, 0, new int[6]), "power solution");
             }
-            case MASK -> mask = bits(p.instruments) ^ bits(p.manual);
-            case RELAYS -> mask = relay(bits(p.manual));
-            case MIRROR -> {
-                int original = bits(p.manual);
-                for (int i = 0; i < 9; i++)
-                    if ((original & (1 << i)) != 0) {
-                        int j =
-                                p.instruments.getFirst().startsWith("←")
-                                        ? i + 2 - 2 * (i % 3)
-                                        : i + 6 - 6 * (i / 3);
-                        mask |= 1 << j;
-                    }
+            case SORT -> {
+                var a = rows(true);
+                var b = rows(false);
+                for (int pos = 0; pos < 6; pos++) {
+                    String target = (pos % 2 == 0 ? a : b).get(2);
+                    int from = rows(true).get(1).indexOf(target.charAt(pos));
+                    for (int j = from - 1; j >= pos; j--) move(j % 2 == 0, 3 + j / 2);
+                }
             }
-            case MATRIX -> {
-                String code = p.instruments.getFirst();
-                for (int i = 0; i < code.length(); i++)
-                    keys.add(button(p, p.manual.get(code.charAt(i) - 'A').charAt(3 + i)));
+            case RELAYS -> {
+                for (boolean m : List.of(false, true)) {
+                    int off = 511 ^ lights(!m);
+                    for (int i = 0; i < 9; i++)
+                        for (int j = i + 1; j < 9; j++)
+                            if ((cross(i) ^ cross(j)) == off) {
+                                move(m, i);
+                                move(m, j);
+                                check(lights(!m) == 511, "partner grid");
+                            }
+                }
             }
-            case CLOCK -> {
-                for (char letter : p.instruments.getFirst().toCharArray()) keys.add(4);
+            case GEARS -> {
+                for (int k = 3; k <= 5; k++) move(false, k);
+                for (int i = 3; i >= 0; i--) {
+                    int diff = values(false, "goal")[i] - values(true, "mine")[i];
+                    int turns = Math.floorMod(i % 2 == 0 ? diff : -diff, 6);
+                    for (int j = 0; j < turns; j++) move(true, 3);
+                    if (i > 0) move(false, i + 2);
+                }
             }
-            case SORT, MAZE -> {
-                String route =
-                        p.kind == MechanicPanel.Kind.MAZE
-                                ? path(p)
-                                : rotations(p.instruments.getFirst(), p.manual.getFirst());
-                for (char ch : route.toCharArray()) keys.add(ch - '0');
+            case REACTOR -> {
+                for (int i = 0; i < 3; i++) {
+                    int power = Integer.parseInt(rows(true).get(i).split("/")[1].replace("✓", ""));
+                    int cooling =
+                            Integer.parseInt(rows(false).get(i).split("/")[1].replace("✓", ""));
+                    for (int j = 0; j < (2 * power + cooling) / 3; j++) move(true, i);
+                    for (int j = 0; j < (2 * cooling + power) / 3; j++) move(false, i);
+                    check(
+                            rows(true).get(i).endsWith("✓") && rows(false).get(i).endsWith("✓"),
+                            "stable line");
+                }
             }
         }
-        for (int i = 0; i < 9; i++) if ((mask & (1 << i)) != 0) keys.add(i);
-        return keys;
+    }
+
+    private static int cross(int center) {
+        int result = 0;
+        for (int i = 0; i < 9; i++)
+            if (Math.abs(i / 3 - center / 3) + Math.abs(i % 3 - center % 3) <= 1) result |= 1 << i;
+        return result;
+    }
+
+    private boolean assign(int[] weights, int[] targets, int line, int used, int[] solution) {
+        if (line == 3) {
+            for (int i = 0; i < 3; i++) {
+                move(false, 3 + i);
+                move(true, solution[2 * i]);
+                move(true, solution[2 * i + 1]);
+            }
+            return true;
+        }
+        for (int i = 0; i < 6; i++)
+            for (int j = i + 1; j < 6; j++) {
+                int mask = (1 << i) | (1 << j);
+                if ((used & mask) != 0 || weights[i] + weights[j] != targets[line]) continue;
+                solution[2 * line] = i;
+                solution[2 * line + 1] = j;
+                if (assign(weights, targets, line + 1, used | mask, solution)) return true;
+            }
+        return false;
+    }
+
+    private void maze() {
+        String map = String.join("", rows(false));
+        int start = map.indexOf('●'), goal = map.indexOf('X');
+        String[] routes = new String[25];
+        routes[start] = "";
+        var queue = new ArrayDeque<Integer>();
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            int p = queue.remove();
+            for (int k : List.of(1, 3, 5, 7)) {
+                int x = p % 5 + k % 3 - 1, y = p / 5 + k / 3 - 1;
+                if (x < 0 || x >= 5 || y < 0 || y >= 5) continue;
+                int next = y * 5 + x;
+                if (routes[next] != null || map.charAt(next) == '■') continue;
+                routes[next] = routes[p] + k;
+                queue.add(next);
+            }
+        }
+        check(routes[goal] != null, "maze path");
+        for (char c : routes[goal].toCharArray()) {
+            int k = c - '0';
+            String label = button(true, k);
+            if (label.length() > 1 && label.charAt(1) != 'X') {
+                check(game.press(seat(true), k, tick) == BLOCKED, "closed gate");
+                move(false, 3 + label.charAt(1) - 'A');
+            }
+            move(true, k);
+        }
+    }
+
+    private String play(Set<MechanicPanel.Kind> seen) {
+        int first = game.mechanic();
+        var kinds = new LinkedHashSet<MechanicPanel.Kind>();
+        int misses = 0;
+        while (!game.won()) {
+            var panel = game.panel();
+            var kind = panel.kind;
+            seen.add(kind);
+            int side = game.mechanic();
+            check(
+                    side == (first + game.solved()) % 2 && game.stage() == game.solved() / 2 + 1,
+                    "role and stage");
+            check(
+                    game.suggestedMinutes() == List.of(1, 2, 3, 2).get(game.stage() - 1),
+                    "stage pace");
+            if (game.step() == 1)
+                check(
+                        kinds.add(kind)
+                                && (game.stage() == 4
+                                        ? kind == MechanicPanel.Kind.REACTOR
+                                        : MechanicPanel.STAGES
+                                                .get(game.stage() - 1)
+                                                .contains(kind)),
+                        "distinct stage tasks");
+            check(
+                    !panel.correct() && rival.panel() != panel && rival.panel().kind == kind,
+                    "fresh task");
+            check(
+                    game.press(-1, 0, tick) == IGNORED && game.press(2, 1, tick) == IGNORED,
+                    "no outside edits");
+            for (boolean m : List.of(false, true)) {
+                check(panel.view(m).equals(rival.panel().view(m)), "same readings");
+                check(
+                        MechanicSession.view(game, seat(m), Component.empty()).size() <= 15,
+                        "sidebar fits");
+                for (int k = 0; k < 9; k++)
+                    check(button(m, k).equals(rival.panel().key(m, k, tick)), "same labels");
+            }
+            check(MechanicSession.view(game, -1, Component.empty()).size() == 1, "neutral viewer");
+            int firstKey = 0;
+            while (firstKey < 9 && button(false, firstKey).isEmpty()) firstKey++;
+            check(firstKey < 9, "dispatcher has controls");
+            int before = lights(false);
+            long now = tick;
+            while (firstKey < 9
+                    && (button(false, firstKey).isEmpty()
+                            || game.press(1 - side, firstKey, tick) != EDIT)) firstKey++;
+            check(firstKey < 9, "dispatcher can edit " + kind);
+            var saved = List.of(panel.view(true), panel.view(false));
+            check(
+                    game.press(side, SUBMIT, tick) == RETRY && game.misses() == ++misses,
+                    "one side cannot solve");
+            check(
+                    game.press(side, UNDO, tick + 19) == IGNORED && !rival.locked(tick),
+                    "short lock stays local");
+            check(
+                    saved.equals(List.of(panel.view(true), panel.view(false))),
+                    "failed check preserves settings");
+            var scores = raceScores(List.of(game, rival));
+            check(scores[0] < scores[1], "errors break ties");
+            tick = now + 20;
+            check(
+                    game.press(side, UNDO, tick) == EDIT
+                            && lights(false) == before
+                            && panel.view(true).equals(rival.panel().view(true))
+                            && panel.view(false).equals(rival.panel().view(false)),
+                    "shared undo");
+            usedMechanic = false;
+            usedDispatcher = false;
+            int solved = game.solved();
+            boolean lastStep = game.step() == kind.steps;
+            solve();
+            check(usedMechanic && usedDispatcher && panel.correct(), "joint solution " + kind);
+            var expected = !lastStep ? NEXT : solved == 6 ? WIN : SWAP;
+            check(
+                    game.press(side, SUBMIT, tick) == expected
+                            && rival.press(1 - side, SUBMIT, tick) == expected,
+                    "either can check " + kind);
+            check(game.press(1 - side, SUBMIT, tick) == IGNORED, "no duplicate submits");
+            check(game.solved() == solved + (lastStep ? 1 : 0), "only finished panels count");
+            tick += 10;
+        }
+        var idle = new MechanicRound(new Random(1234));
+        check(
+                raceScores(List.of(game, idle))[0] > raceScores(List.of(game, idle))[1],
+                "progress beats misses");
+        check(kinds.size() == 7 && game.solved() == 7 && tick < SECONDS * 20L, "full race");
+        return kinds.toString();
     }
 
     public static void main(String[] args) {
-        Set<String> decks = new HashSet<>();
-        var played = EnumSet.noneOf(MechanicPanel.Kind.class);
-        for (int seed = 0; seed < 100; seed++) {
-            var game = new MechanicRound(new Random(seed));
-            var rival = new MechanicRound(new Random(seed));
-            var rounds = new ArrayList<MechanicRound>();
-            for (int i = 0; i < seed % 15; i++) rounds.add(new MechanicRound(new Random(seed)));
-            rounds.add(game);
-            rounds.add(rival);
-            var tied = MechanicRound.raceScores(rounds);
-            check(
-                    tied.length == rounds.size() && Arrays.stream(tied).distinct().count() == 1,
-                    "equal scores draw");
-            int first = game.mechanic();
-            var types = new LinkedHashSet<MechanicPanel.Kind>();
-            long tick = 0;
-            for (int panel = 0; panel < PANELS; panel++) {
-                var p = game.panel();
-                check(
-                        types.add(p.kind) && MechanicPanel.STAGES.get(panel / 2).contains(p.kind),
-                        "distinct staged panels");
-                played.add(p.kind);
-                int side = game.mechanic();
-                var copy = rival.panel();
-                check(
-                        p != copy
-                                && copy.kind == p.kind
-                                && copy.manual.equals(p.manual)
-                                && copy.instruments.equals(p.instruments)
-                                && rival.mechanic() == side,
-                        "same puzzle, independent state");
-                for (int i = 0; i < 9; i++)
-                    check(copy.key(i, tick).equals(p.key(i, tick)), "same control layout");
-                check(side == (first + panel) % 2, "role swap");
-                for (int key = 0; key <= SUBMIT; key++)
-                    check(game.press(1 - side, key, tick) == IGNORED, "dispatcher cannot transmit");
-                check(
-                        game.press(side, SUBMIT, tick) == RESET && game.misses() == panel + 1,
-                        "blank board fails " + p.kind);
-                check(
-                        game.press(side, SUBMIT, tick + 99) == IGNORED && game.panel() == p,
-                        "retain puzzle during lock");
-                int[] scores = MechanicRound.raceScores(rounds);
-                check(
-                        !rival.locked(tick)
-                                && rival.misses() == 0
-                                && scores[scores.length - 1] > scores[scores.length - 2],
-                        "errors only break panel ties, lock only applies to one pair");
-                tick += 100;
-                var manual = MechanicSession.view(game, 1 - side, Component.empty());
-                check(
-                        manual.size() <= 15
-                                && MechanicSession.view(game, side, Component.empty()).size() <= 15,
-                        "sidebar fits");
-                check(
-                        MechanicSession.view(game, -1, Component.empty()).size() == 1,
-                        "neutral audience view");
-                var keys = solution(p);
-                check(!keys.isEmpty(), "non-trivial " + p.kind);
-                String old = p.display();
-                check(
-                        game.press(side, keys.getFirst(), tick) == EDIT
-                                && game.press(side, UNDO, tick + 5) == EDIT
-                                && p.display().equals(old),
-                        "undo");
-                tick += 10;
-                var times = new ArrayList<Long>();
-                int index = 0;
-                for (int key : keys) {
-                    if (p.kind == MechanicPanel.Kind.CLOCK) {
-                        int row = p.instruments.getFirst().charAt(index) - 'A';
-                        String phase = p.manual.get(row).substring(3);
-                        while (!p.key(4, tick).equals(phase)) tick++;
-                    }
-                    check(game.press(side, key, tick) == EDIT, "no per-step verdict " + p.kind);
-                    times.add(tick);
-                    tick += 6;
-                    index++;
-                }
-                check(
-                        manual.equals(MechanicSession.view(game, 1 - side, Component.empty())),
-                        "dispatcher cannot see input");
-                check(
-                        game.press(side, SUBMIT, tick) == (panel == PANELS - 1 ? WIN : SWAP),
-                        "solve " + p.kind + " " + p.display());
-                scores = MechanicRound.raceScores(rounds);
-                check(copy.display().equals(old) && rival.solved() == panel, "edits stay local");
-                for (int i = 0; i < scores.length; i++) {
-                    if (i != scores.length - 2)
-                        check(scores[scores.length - 2] > scores[i], "progress outranks mistakes");
-                    if (i < scores.length - 2)
-                        check(
-                                rounds.get(i).solved() == 0 && rounds.get(i).misses() == 0,
-                                "idle pairs keep independent states");
-                }
-                for (int k = 0; k < keys.size(); k++)
+        var seen = EnumSet.noneOf(MechanicPanel.Kind.class);
+        var decks = new HashSet<String>();
+        check(PANELS == 7 && SECONDS == 480, "one eight-minute clock");
+        for (int seed = 0; seed < 100; seed++) decks.add(new MechanicCheck(seed).play(seen));
+        check(seen.size() == 13 && decks.size() > 85, "all tasks and replay variety");
+        for (var kind : seen)
+            for (String prefix :
+                    List.of("do.", "direct.", "title.", "control.", "manual.", "fault."))
+                for (Locale locale : List.of(Locale.ENGLISH, Locale.forLanguageTag("ru")))
                     check(
-                            rival.press(side, keys.get(k), times.get(k)) == EDIT,
-                            "other pair can edit");
-                check(
-                        rival.press(side, SUBMIT, tick) == (panel == PANELS - 1 ? WIN : SWAP),
-                        "same solution works for both pairs");
-                tick += 20;
-            }
-            check(game.won() && game.press(first, SUBMIT, tick) == IGNORED, "terminal");
-            decks.add(types.toString());
-        }
-        check(decks.size() > 90 && played.size() == 12, "replay diversity");
-        for (var kind : played)
-            for (String prefix : List.of("control.", "manual.", "title."))
-                check(
-                        I18n.has("duo.mechanic." + prefix + kind.name().toLowerCase(Locale.ROOT)),
-                        "panel translation " + kind);
+                            !I18n.plain(I18n.tr("duo.mechanic." + prefix + kind.id()), locale)
+                                    .isBlank(),
+                            "role cue");
         System.out.println(
-                "Mechanic: 100 races with 2–16 pairs, all 12 panel types solved from role data");
+                "Mechanic: 100 paired races solved from visible readouts, all 12 tasks and the"
+                        + " reactor");
     }
 }
