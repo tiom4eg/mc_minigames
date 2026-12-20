@@ -9,6 +9,7 @@ import me.petr1furious.potatominigames.core.game.GameSession;
 
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -37,6 +38,7 @@ import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.world.LootGenerateEvent;
 
 /** Event boundary: no gameplay reaches a completed or not-yet-started round. */
 abstract class PartyRoundForwarder implements GameSession {
@@ -77,6 +79,20 @@ abstract class PartyRoundForwarder implements GameSession {
     public void onBlockBreak(BlockBreakEvent event) {
         GameSession active = delegate();
         if (active != null) active.onBlockBreak(event);
+        else protect(event);
+    }
+
+    @Override
+    public void onBlockDrops(BlockDropItemEvent event) {
+        GameSession active = delegate();
+        if (active != null) active.onBlockDrops(event);
+        else protect(event);
+    }
+
+    @Override
+    public void onLootGenerate(LootGenerateEvent event) {
+        GameSession active = delegate();
+        if (active != null) active.onLootGenerate(event);
         else protect(event);
     }
 
