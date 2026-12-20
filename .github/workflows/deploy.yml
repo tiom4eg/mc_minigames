@@ -1,0 +1,17 @@
+name: Deploy
+
+on:
+  push:
+    branches: [dev, experimental]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+
+jobs:
+  deploy:
+    if: contains(fromJSON('["dev", "experimental"]'), github.ref_name)
+    runs-on: [self-hosted, potato-deploy]
+    steps:
+      - name: Deploy ${{ github.ref_name }}
+        run: potato-deploy ${{ github.ref_name }}
