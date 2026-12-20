@@ -757,8 +757,8 @@ public final class PvpClassesCheck {
         check(n == 15, "Standard PvP keeps the exact fifteen classic classes");
         List<PvpClass> expandedPool = PvpClass.pool(true);
         check(
-                expandedPool.size() == 27 && expandedPool.containsAll(standard),
-                "Group PvP+ contains all fifteen classic classes plus twelve new classes");
+                expandedPool.size() == 39 && expandedPool.containsAll(standard),
+                "Group PvP+ contains all fifteen classic classes plus twenty-four extra classes");
         int[][] pairs = new int[n][n];
         for (int first = 0; first < n; first++)
             for (int second = 0; second < n - 1; second++) {
@@ -866,7 +866,29 @@ public final class PvpClassesCheck {
                         && extra.gamblerPassive(a, 3)
                         && extra.gamblerPassive(b, 0),
                 "Gambler loaded dice respects its per-player three-second cooldown");
+        PvpSpecialists specialists = extra.specialists;
+        check(
+                !specialists.alternate(a, b, Material.IRON_SWORD, 0)
+                        && !specialists.alternate(a, b, Material.IRON_SWORD, 5)
+                        && specialists.alternate(a, b, Material.IRON_AXE, 65)
+                        && !specialists.alternate(a, b, Material.IRON_SWORD, 126)
+                        && !specialists.alternate(a, new UUID(0, 12), Material.IRON_AXE, 130),
+                "Weaponmaster requires different weapons on one target inside three seconds");
+        Vector shot = new Vector(3, -4, 0).normalize();
+        Vector bounce = PvpSpecialists.reflect(shot, new Vector(0, 1, 0));
+        check(
+                bounce.equals(new Vector(.6, .8, 0)) && shot.getY() < 0,
+                "Ricochet flips only the component normal to the wall");
+        check(
+                PvpSpecialists.blastDamage(10, 1) == 0
+                        && PvpSpecialists.blastDamage(1, .85) == 0
+                        && PvpSpecialists.blastDamage(2, 1) > PvpSpecialists.blastDamage(2, .9)
+                        && PvpSpecialists.blastDamage(2, 1) > PvpSpecialists.blastDamage(8, 1),
+                "Corsair blast rewards short, centered shots and respects its cone and range");
         extra.forget(a);
+        check(
+                !specialists.alternate(a, new UUID(0, 12), Material.IRON_SWORD, 135),
+                "Elimination breaks a weapon chain");
         check(extra.rewindTarget(a, 10) == null, "Forget clears expanded per-player state");
         extra.clear();
     }

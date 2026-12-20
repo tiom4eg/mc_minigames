@@ -40,8 +40,9 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
-/** Runtime state, math and timed abilities for the twelve expanded Group PvP+ classes. */
+/** Runtime state, math and timed abilities for the expanded Group PvP+ classes. */
 final class PvpExpandedCombat {
+    final PvpSpecialists specialists = new PvpSpecialists(this);
     static final int REWIND_SECONDS = 4;
     static final int REWIND_MIN_AGE = 2;
     static final double REWIND_MAX_HEAL = 6.0;
@@ -946,6 +947,7 @@ final class PvpExpandedCombat {
     }
 
     void forget(UUID id) {
+        specialists.forget(id);
         history.remove(id);
         witherReady.remove(id);
         hookReady.remove(id);
@@ -962,6 +964,7 @@ final class PvpExpandedCombat {
     }
 
     void clear() {
+        specialists.clear();
         history.clear();
         witherReady.clear();
         hookReady.clear();

@@ -62,7 +62,7 @@ Sumo gives a Knockback I stick on a round 19-block platform overlooking a mounta
 
 ### One-life variants
 
-`pvp_ffa`, `pvp_ffa_plus`, `sumo_ffa` and `pvp_select` support 2–16 players. Everyone starts around a circle. Last survivor wins three points, a simultaneous final elimination draws, and a reconnect does not grant another life. Group PvP (`pvp_ffa`) rolls independently from the 15 classic classes; **Group PvP+** (`pvp_ffa_plus`) clones Group PvP rules and expands the random pool to **27 classes** (the same 15 classic classes plus 12 extra classes below). Repeat classes are possible. Fire and frost abilities pick nearby visible opponents, while lightning can hit multiple targets. After the three-second death screen, use spectator controls to follow survivors. Group Sumo spectators move immediately when they fall.
+`pvp_ffa`, `pvp_ffa_plus`, `sumo_ffa` and `pvp_select` support 2–16 players. Everyone starts around a circle. Last survivor wins three points, a simultaneous final elimination draws, and a reconnect does not grant another life. Group PvP (`pvp_ffa`) rolls independently from the 15 classic classes; **Group PvP+** (`pvp_ffa_plus`) clones Group PvP rules and expands the random pool to **39 classes** (the same 15 classic classes plus 24 extra classes below). Repeat classes are possible. Fire and frost abilities pick nearby visible opponents, while lightning can hit multiple targets. After the three-second death screen, use spectator controls to follow survivors. Group Sumo spectators move immediately when they fall.
 
 **Choose Kits** (`pvp_select`) uses the same group PvP rules but opens a private kit menu first. Click a class and use the hotbar star to reopen/change it. Choices lock when all are ready or 30 seconds pass; missing players receive a random kit. The ordinary countdown then begins. Duplicate choices are allowed.
 
@@ -72,7 +72,7 @@ PvP overtime starts after 180 seconds and shrinks the border for 30 seconds, the
 
 PvP, group PvP, Arms Race and One Shot randomly choose Stone Courtyard, Desert Ruins, Tide Docks, Sun Court or Orbit, symmetric protected **49×49** arenas. The same map persists within a session. Outside the border each direction has its own landmarks. For example, look for the windmill and airship in Stone Courtyard or the pyramid and oasis in Desert Ruins. PvP players can place wool up to five blocks above the floor, but cannot damage original cover or escape via the open roof. Placed blocks and projectiles reset between rounds. Crafting and dropping are disabled.
 
-All classes have 20 HP, unbreakable gear, 32 wool (Engineer 64), shears and 16 steak in slot 9. Eat for vanilla regeneration. Class descriptions appear in chat and the slot-8 ability tooltip. Helpful splashes affect the caster only, harmful ones active opponents only.
+All classes have 20 HP, unbreakable gear, 32 wool (Engineer and Architect 64), shears and 16 steak in slot 9. Eat for vanilla regeneration. Class descriptions appear in chat and the slot-8 ability tooltip. Helpful splashes affect the caster only, harmful ones active opponents only.
 
 | Class | Kit and slot-8 ability |
 | --- | --- |
@@ -108,8 +108,22 @@ All classes have 20 HP, unbreakable gear, 32 wool (Engineer 64), shears and 16 s
 | Druid | Stone sword, Thorns II bark armor (2 melee lashback damage + Slowness III every 4 s) and 2 heals. Sacred Grove plants a 6 s radius-4 aura that heals/protects you and damages/slows enemies inside; 22 s cooldown. |
 | Graviton | Knockback I sword, permanent Jump Boost II and complete fall-damage immunity. Singularity spawns a 3 s vortex up to 32 blocks away that pulls visible enemies inward before imploding for 5 damage; 20 s cooldown. |
 | Gambler | Sharpness III golden sword; every 3 s melee rolls a bonus (Lucky Crit, Heal, Jinx or Knockback). Roll the Dice triggers 1 of 6 outcomes: Jackpot buffs, Golden Shield, Chaos Nova, Phantom Rush + Pearls, Curse Wave, or a half-cooldown Bust; 16 s cooldown. |
+| Architect | 64 wool, Power I bow and renewable arrows. **Bastion** (16 s cooldown) — Raise a 5×3 wall with a firing slit two blocks ahead for 8s. Shears can cut through it. |
+| Trapper | Mine deals 10 damage and slows for 2.5s. Multishot crossbow with renewable arrows. **Pressure Mine** (16 s cooldown) — Place red wool on the floor within 6 blocks. The mine arms after 1s and catches the first enemy within 2.5 blocks until it expires at 14s. |
+| Sentry | Turret deals 3 damage per second. Guard it against shears with your shield. **Auto Turret** (20 s cooldown) — Place orange wool on the floor within 6 blocks. For 6s it shoots the nearest visible enemy within 12 blocks. |
+| Bankshot | Quick Charge I crossbow with renewable arrows. **Ricochet** (14 s cooldown) — Fire a 45-block beam that bounces up to three times. The first enemy hit takes 7 damage plus 2 per bounce. |
+| Disc Thrower | Sweeping Edge II iron sword and an Ender Pearl for repositioning. **Chakram** (14 s cooldown) — Throw a disc up to 14 blocks. It returns to you, dealing 6 damage per enemy on each pass. |
+| Corsair | Iron axe to break shields and a backup stone sword. **Grapeshot** (15 s cooldown) — Fire a cone up to 9 blocks and recoil backwards. Deals up to 12 damage at point blank, less at range and along the edges. |
+| Falcon | Feather Falling IV boots. No fall damage during your dive. **Dive** (16 s cooldown) — Launch from the ground. Hold Sneak in midair to dive forward. Landing launches nearby foes within 3.8 blocks and deals 8 damage. |
+| Monk | Fast staff with iron sword damage and Knockback I. **Wind Palm** (18 s cooldown) — Repel visible foes within 5 blocks. For 5s enemy arrows that hit you heal 1 heart instead of dealing damage. |
+| Weaponmaster | Switch between iron sword and axe within 3s for +3 damage on the next strong hit against the same target. **Steel Whirl** (18 s cooldown) — Strike visible enemies within 3.5 blocks three times over 2.25s for 4 damage per pulse. The whirl follows you. |
+| Inquisitor | Power I bow, renewable arrows and a speed potion. **Seal of Reckoning** (18 s cooldown) — Mark a visible enemy in your sights within 16 blocks. They take 10 damage after 4s unless they hurt you first. |
+| Exorcist | Transfers last up to 5s at level II or lower. Permanent class traits stay intact. **Exorcism** (16 s cooldown) — Aim at a foe within 16 blocks. Steal one combat buff, transfer one debuff to them and inflict Weakness for 3s. |
+| Phoenix | Fire Aspect I iron sword. Rebirth extinguishes you. **Rebirth** (24 s cooldown) — For 4s the first lethal hit from an enemy leaves you at 3 hearts with Resistance II for 1.5s. |
 
-Ranger, Engineer and Pyromancer get renewable ordinary arrows. Ranger also starts with ten of each special arrow (finite): damage, slowness, poison, weakness, nausea, spectral, then ordinary in inventory slots 10–16. Move a stack to the offhand to prioritize it. Mage stock is two each of Harming I, Poison I, Slowness I, Nausea and Weakness I, three Healing I, and one Speed I; its refill only affects the four designated offensive stocks.
+Shears can dismantle cyan walls, red mines and orange turrets. They also disappear when their owner leaves the fight. Exorcism takes the first temporary buff in order of Strength, Resistance, Regeneration and Speed. It passes on the first of Wither, Poison, Blindness, Slowness and Weakness.
+
+All kits with a bow or crossbow get renewable ordinary arrows. Ranger also starts with ten of each special arrow (finite): damage, slowness, poison, weakness, nausea, spectral, then ordinary in inventory slots 10–16. Move a stack to the offhand to prioritize it. Mage stock is two each of Harming I, Poison I, Slowness I, Nausea and Weakness I, three Healing I, and one Speed I; its refill only affects the four designated offensive stocks.
 
 Demolitionist can have four manual charges live. Place every 0.3 s or throw every second; a successful placement can still occur while throwing is on cooldown. The 1.5-second fuse deals up to 16 damage before armor/cover. Direct contact with an enemy or their horse detonates thrown TNT early for half damage, with no extra direct hit. Airstrike charges have separate tracking and a lower damage cap. No PvP TNT breaks blocks; explosives may hurt their owner.
 

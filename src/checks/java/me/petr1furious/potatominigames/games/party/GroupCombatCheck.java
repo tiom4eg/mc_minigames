@@ -284,7 +284,7 @@ public final class GroupCombatCheck {
                                         public int nextInt(int bound) {
                                             check(
                                                     bound == expanded.size(),
-                                                    "Group PvP+ draws from the whole 27-class"
+                                                    "Group PvP+ draws from the whole 39-class"
                                                             + " pool");
                                             return choice;
                                         }

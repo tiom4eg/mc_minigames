@@ -52,7 +52,19 @@ enum PvpClass {
     SNIPER(16, true),
     DRUID(22, true),
     GRAVITON(20, true),
-    GAMBLER(16, true);
+    GAMBLER(16, true),
+    ARCHITECT(16, true),
+    TRAPPER(16, true),
+    SENTRY(20, true),
+    RICOCHET(14, true),
+    CHAKRAM(14, true),
+    CORSAIR(15, true),
+    FALCON(16, true),
+    MONK(18, true),
+    WEAPONMASTER(18, true),
+    INQUISITOR(18, true),
+    EXORCIST(16, true),
+    PHOENIX(24, true);
 
     private static final NamespacedKey SHADOW_WAND =
             new NamespacedKey("potatominigames", "shadow_wand");
@@ -117,7 +129,10 @@ enum PvpClass {
 
     Material primaryWeapon() {
         return switch (this) {
-            case BERSERKER, THUNDERER -> Material.IRON_AXE;
+            case BERSERKER, THUNDERER, CORSAIR -> Material.IRON_AXE;
+            case MONK -> Material.BAMBOO;
+            case FALCON -> Material.IRON_SPEAR;
+            case SENTRY, CHAKRAM, WEAPONMASTER, EXORCIST, PHOENIX -> Material.IRON_SWORD;
             case JUGGERNAUT -> Material.DIAMOND_AXE;
             case DUELIST, PALADIN, CHRONOMANCER, GRAPPLER, VAMPIRE, VOIDWALKER ->
                     Material.IRON_SWORD;
@@ -145,7 +160,7 @@ enum PvpClass {
                             Material.CHAINMAIL_CHESTPLATE,
                             Material.IRON_LEGGINGS,
                             Material.IRON_BOOTS);
-            case BERSERKER, DUELIST, HARPOONER, THUNDERER ->
+            case BERSERKER, DUELIST, HARPOONER, THUNDERER, WEAPONMASTER, MONK, FALCON ->
                     new Armor(
                             Material.IRON_HELMET,
                             Material.CHAINMAIL_CHESTPLATE,
@@ -187,7 +202,7 @@ enum PvpClass {
                             Material.LEATHER_CHESTPLATE,
                             Material.LEATHER_LEGGINGS,
                             Material.LEATHER_BOOTS);
-            case DEMOLITIONIST, CHRONOMANCER ->
+            case DEMOLITIONIST, CHRONOMANCER, SENTRY, CHAKRAM, CORSAIR, EXORCIST ->
                     new Armor(
                             Material.IRON_HELMET,
                             Material.LEATHER_CHESTPLATE,
@@ -223,13 +238,13 @@ enum PvpClass {
                             Material.LEATHER_CHESTPLATE,
                             Material.CHAINMAIL_LEGGINGS,
                             Material.LEATHER_BOOTS);
-            case SPIDER, SNIPER ->
+            case SPIDER, SNIPER, TRAPPER, ARCHITECT, INQUISITOR ->
                     new Armor(
                             Material.LEATHER_HELMET,
                             Material.CHAINMAIL_CHESTPLATE,
                             Material.LEATHER_LEGGINGS,
                             Material.IRON_BOOTS);
-            case VOIDWALKER ->
+            case VOIDWALKER, RICOCHET, PHOENIX ->
                     new Armor(
                             Material.IRON_HELMET,
                             Material.LEATHER_CHESTPLATE,
@@ -263,11 +278,15 @@ enum PvpClass {
     }
 
     int blocks() {
-        return this == ENGINEER ? 64 : 32;
+        return this == ENGINEER || this == ARCHITECT ? 64 : 32;
     }
 
     boolean unlimitedArrows() {
-        return this == RANGER || this == ENGINEER || this == PYROMANCER || this == SNIPER;
+        return switch (this) {
+            case RANGER, ENGINEER, PYROMANCER, SNIPER, TRAPPER, ARCHITECT, RICOCHET, INQUISITOR ->
+                    true;
+            default -> false;
+        };
     }
 
     List<SupplySlot> supplies() {
@@ -282,20 +301,27 @@ enum PvpClass {
                     SAMURAI,
                     DRUID,
                     GRAVITON,
-                    GAMBLER ->
+                    GAMBLER,
+                    SENTRY,
+                    MONK,
+                    EXORCIST,
+                    PHOENIX ->
                     List.of();
+            case WEAPONMASTER -> List.of(new SupplySlot(Material.IRON_AXE, 1, 3));
+            case CHAKRAM -> List.of(new SupplySlot(Material.ENDER_PEARL, 1, 3));
+            case CORSAIR, FALCON -> List.of(new SupplySlot(Material.STONE_SWORD, 1, 3));
             case RANGER ->
                     List.of(
                             new SupplySlot(Material.BOW, 1, 3),
                             new SupplySlot(Material.ARROW, ARROW_STACK, PvpArrow.NORMAL_SLOT));
-            case PYROMANCER ->
+            case PYROMANCER, ARCHITECT, INQUISITOR ->
                     List.of(
                             new SupplySlot(Material.BOW, 1, 3),
                             new SupplySlot(Material.ARROW, ARROW_STACK, 9));
             case BERSERKER, LANCER, HARPOONER, THUNDERER, JUGGERNAUT ->
                     List.of(new SupplySlot(Material.STONE_SWORD, 1, 3));
             case DUELIST, VOIDWALKER -> List.of(new SupplySlot(Material.ENDER_PEARL, 2, 3));
-            case ENGINEER ->
+            case ENGINEER, TRAPPER, RICOCHET ->
                     List.of(
                             new SupplySlot(Material.CROSSBOW, 1, 3),
                             new SupplySlot(Material.ARROW, ARROW_STACK, 9));
@@ -348,7 +374,7 @@ enum PvpClass {
                     List.of(
                             new PotionSlot(PvpPotion.SPEED, 2, 4),
                             new PotionSlot(PvpPotion.HEALING, 1, 6));
-            case DUELIST ->
+            case DUELIST, WEAPONMASTER, CHAKRAM, CORSAIR, INQUISITOR ->
                     List.of(
                             new PotionSlot(PvpPotion.SPEED, 1, 4),
                             new PotionSlot(PvpPotion.HEALING, 1, 6));
@@ -386,11 +412,11 @@ enum PvpClass {
                     List.of(
                             new PotionSlot(PvpPotion.HARMING, 1, 4),
                             new PotionSlot(PvpPotion.HEALING, 1, 6));
-            case JUGGERNAUT ->
+            case JUGGERNAUT, PHOENIX, MONK, RICOCHET ->
                     List.of(
                             new PotionSlot(PvpPotion.REGENERATION, 1, 4),
                             new PotionSlot(PvpPotion.HEALING, 1, 6));
-            case SPIDER ->
+            case SPIDER, TRAPPER, EXORCIST ->
                     List.of(
                             new PotionSlot(PvpPotion.POISON, 1, 4),
                             new PotionSlot(PvpPotion.HEALING, 1, 6));
@@ -416,7 +442,7 @@ enum PvpClass {
                             new PotionSlot(PvpPotion.INVISIBILITY, 2, 3),
                             new PotionSlot(PvpPotion.SPEED, 1, 4),
                             new PotionSlot(PvpPotion.HEALING, 1, 6));
-            case CRYOMANCER ->
+            case CRYOMANCER, SENTRY, ARCHITECT, FALCON ->
                     List.of(
                             new PotionSlot(PvpPotion.SLOWNESS, 1, 4),
                             new PotionSlot(PvpPotion.HEALING, 2, 6));
@@ -458,8 +484,8 @@ enum PvpClass {
                     meta ->
                             meta.displayName(
                                     I18n.tr("party.duels.item.katana").color(NamedTextColor.GOLD)));
-        if (this == HARPOONER) {
-            enchant(weapon, Enchantment.LOYALTY, 3);
+        if (this == HARPOONER || this == MONK) {
+            if (this == HARPOONER) enchant(weapon, Enchantment.LOYALTY, 3);
             // Preserve every native modifier, including attack speed; only the held melee weapon is
             // stronger.
             var modifiers = ItemAttributeModifiers.itemAttributes();
@@ -471,14 +497,32 @@ enum PvpClass {
             modifiers.addModifier(
                     Attribute.ATTACK_DAMAGE,
                     new AttributeModifier(
-                            new NamespacedKey("potatominigames", "harpoon_melee"),
-                            2,
+                            new NamespacedKey(
+                                    "potatominigames",
+                                    this == MONK ? "staff_melee" : "harpoon_melee"),
+                            this == MONK ? 5 : 2,
                             AttributeModifier.Operation.ADD_NUMBER,
                             EquipmentSlotGroup.MAINHAND));
             weapon.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, modifiers);
         }
         if (this == DUELIST || this == CRYOMANCER || this == SPIDER)
             enchant(weapon, Enchantment.SHARPNESS, 1);
+        if (this == MONK) {
+            weapon.editMeta(
+                    meta ->
+                            meta.displayName(
+                                    I18n.tr("party.duels.item.monk_staff")
+                                            .color(NamedTextColor.GREEN)));
+            enchant(weapon, Enchantment.KNOCKBACK, 1);
+        }
+        if (this == PHOENIX) enchant(weapon, Enchantment.FIRE_ASPECT, 1);
+        if (this == CHAKRAM) enchant(weapon, Enchantment.SWEEPING_EDGE, 2);
+        if (this == SENTRY) inv.setItemInOffHand(item(Material.SHIELD));
+        if (this == FALCON) {
+            ItemStack boots = inv.getBoots();
+            enchant(boots, Enchantment.FEATHER_FALLING, 4);
+            inv.setBoots(boots);
+        }
         if (this == GAMBLER) enchant(weapon, Enchantment.SHARPNESS, 3);
         if (this == GRAVITON) enchant(weapon, Enchantment.KNOCKBACK, 1);
         if (this == AERONAUT) {
@@ -659,7 +703,10 @@ enum PvpClass {
             if (supply.material() == Material.BOW)
                 enchant(stack, this == PYROMANCER ? Enchantment.FLAME : Enchantment.POWER, 1);
             if (supply.material() == Material.CROSSBOW) {
-                if (this == SNIPER) {
+                if (this == TRAPPER || this == RICOCHET) {
+                    enchant(stack, Enchantment.QUICK_CHARGE, 1);
+                    if (this == TRAPPER) enchant(stack, Enchantment.MULTISHOT, 1);
+                } else if (this == SNIPER) {
                     enchant(stack, Enchantment.PIERCING, 3);
                 } else {
                     enchant(stack, Enchantment.QUICK_CHARGE, 3);
@@ -708,6 +755,18 @@ enum PvpClass {
                             case DRUID -> Material.OAK_SAPLING;
                             case GRAVITON -> Material.HEART_OF_THE_SEA;
                             case GAMBLER -> Material.EMERALD;
+                            case ARCHITECT -> Material.BRICK;
+                            case TRAPPER -> Material.FLINT;
+                            case SENTRY -> Material.REDSTONE_TORCH;
+                            case RICOCHET -> Material.SLIME_BALL;
+                            case CHAKRAM -> Material.MUSIC_DISC_13;
+                            case CORSAIR -> Material.FIREWORK_STAR;
+                            case FALCON -> Material.RABBIT_HIDE;
+                            case MONK -> Material.BOWL;
+                            case WEAPONMASTER -> Material.IRON_NUGGET;
+                            case INQUISITOR -> Material.ECHO_SHARD;
+                            case EXORCIST -> Material.GHAST_TEAR;
+                            case PHOENIX -> Material.BLAZE_ROD;
                         });
         active.editMeta(
                 meta -> {
@@ -806,7 +865,19 @@ enum PvpClass {
                     SNIPER,
                     DRUID,
                     GRAVITON,
-                    GAMBLER -> {
+                    GAMBLER,
+                    ARCHITECT,
+                    TRAPPER,
+                    SENTRY,
+                    RICOCHET,
+                    CHAKRAM,
+                    CORSAIR,
+                    FALCON,
+                    MONK,
+                    WEAPONMASTER,
+                    INQUISITOR,
+                    EXORCIST,
+                    PHOENIX -> {
                 return false;
             } // These abilities are handled by the session.
             case LANCER -> {

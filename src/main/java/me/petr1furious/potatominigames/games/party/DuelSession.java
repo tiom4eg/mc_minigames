@@ -1395,12 +1395,6 @@ final class DuelSession implements PartyRoundSession {
                 return;
             }
         }
-        if (event instanceof EntityDamageByEntityEvent damage && event.getFinalDamage() > 0) {
-            Player attacker = source(damage);
-            if (attacker != null && !attacker.getUniqueId().equals(p.getUniqueId()))
-                lastHit.put(
-                        p.getUniqueId(), new Hit(attacker.getUniqueId(), Bukkit.getCurrentTick()));
-        }
         if (event instanceof EntityDamageByEntityEvent hit
                 && hit.getDamager() instanceof AbstractArrow arrow
                 && arrow.getShooter() instanceof Player attacker
@@ -1423,6 +1417,19 @@ final class DuelSession implements PartyRoundSession {
                 && !expanded.isAbilityDamage(attacker.getUniqueId())
                 && event.getFinalDamage() > 0) {
             PvpClass kit = kits.get(attacker.getUniqueId());
+            if (kit == PvpClass.WEAPONMASTER
+                    && event.getDamage() >= 4
+                    && event.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK
+                    && expanded.specialists.alternate(
+                            attacker.getUniqueId(),
+                            p.getUniqueId(),
+                            attacker.getInventory().getItemInMainHand().getType(),
+                            Bukkit.getCurrentTick())) {
+                event.setDamage(event.getDamage() + 3);
+                p.getWorld()
+                        .spawnParticle(
+                                org.bukkit.Particle.CRIT, p.getEyeLocation(), 8, .2, .3, .2, .02);
+            }
             var facing = p.getLocation();
             facing.setPitch(0);
             if (kit == PvpClass.DUELIST
@@ -1610,6 +1617,17 @@ final class DuelSession implements PartyRoundSession {
                                 0);
                 p.sendActionBar(text("pvp.bark", NamedTextColor.GREEN));
             }
+        }
+        if (expandedClasses) {
+            expanded.specialists.defend(
+                    p, event instanceof EntityDamageByEntityEvent hit ? source(hit) : null, event);
+            if (event.isCancelled()) return;
+        }
+        if (event instanceof EntityDamageByEntityEvent damage && event.getFinalDamage() > 0) {
+            Player attacker = source(damage);
+            if (attacker != null && !attacker.getUniqueId().equals(p.getUniqueId()))
+                lastHit.put(
+                        p.getUniqueId(), new Hit(attacker.getUniqueId(), Bukkit.getCurrentTick()));
         }
         // Lethal damage reaches vanilla: PlayerDeathEvent owns elimination and the death screen.
     }
@@ -1941,6 +1959,7 @@ final class DuelSession implements PartyRoundSession {
             event.setCancelled(true);
             return;
         }
+        expanded.specialists.broken(event.getBlock());
         arena.broken(event.getBlock());
         event.setDropItems(false);
         event.setExpToDrop(0);
@@ -2090,6 +2109,10 @@ final class DuelSession implements PartyRoundSession {
                     () -> fightingOpponents(p))) return;
         } else if (kit == PvpClass.GAMBLER) {
             appliedCooldown = expanded.activateChaosDie(p, opponents, random);
+        } else if (kit.expanded) {
+            if (!expanded.specialists.activate(
+                    kit, p, services.plugin(), arena, this::fighting, () -> fightingOpponents(p)))
+                return;
         } else if (!(kit == PvpClass.LANCER && mounts.boost(p, now)) && !kit.activate(p, opponent))
             return;
         if (kit == PvpClass.PYROMANCER && opponent != null)
