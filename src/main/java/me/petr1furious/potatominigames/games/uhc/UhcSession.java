@@ -94,7 +94,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 final class UhcSession implements GameSession {
-    private static final int BODY_SECONDS = 90;
     private static final EquipmentSlot[] BODY_EQUIPMENT = {
         EquipmentSlot.HAND,
         EquipmentSlot.OFF_HAND,
@@ -134,7 +133,6 @@ final class UhcSession implements GameSession {
         final int level;
         final float exp;
         final int totalExp;
-        BukkitTask expiry;
         BodyChunk chunk;
 
         Body(Piglin mob, Player player) {
@@ -272,7 +270,7 @@ final class UhcSession implements GameSession {
         for (Fighter fighter : roster.values()) {
             Player player = Bukkit.getPlayer(fighter.id);
             if (player == null) {
-                eliminate(fighter, "uhc.announce.eliminated");
+                eliminate(fighter);
                 continue;
             }
             services.playerState().resetForRound(player, GameMode.SURVIVAL);
@@ -507,7 +505,7 @@ final class UhcSession implements GameSession {
             Body body = fighter.body;
             if (body == null) continue;
             if (!body.mob.isValid()) {
-                expireBody(fighter);
+                forfeitBody(fighter);
             } else {
                 Location location = body.mob.getLocation();
                 trackBodyChunk(body, location);
@@ -551,12 +549,12 @@ final class UhcSession implements GameSession {
             if (fighter.body != null) {
                 Body body = fighter.body;
                 if (transfer(body.mob, destination)) trackBodyChunk(body, destination);
-                else expireBody(fighter);
+                else forfeitBody(fighter);
             } else {
                 Player player = Bukkit.getPlayer(fighter.id);
                 if (player != null && !transfer(player, destination)) {
                     dropPlayerLoot(player);
-                    eliminate(fighter, "uhc.announce.eliminated");
+                    eliminate(fighter);
                     observe(player);
                 }
             }
@@ -724,7 +722,7 @@ final class UhcSession implements GameSession {
         event.setKeepInventory(false);
         event.setKeepLevel(false);
         items.onPlayerDeath(event, enemyKill(fighter, event));
-        eliminate(fighter, "uhc.announce.eliminated");
+        eliminate(fighter);
     }
 
     @Override
@@ -740,7 +738,7 @@ final class UhcSession implements GameSession {
         for (ItemStack stack : body.storage) if (droppable(stack)) event.getDrops().add(stack);
         if (enemyKill(fighter, event)) event.getDrops().add(items.playerHead(body.profile));
         event.setDroppedExp(body.droppedExp());
-        eliminate(fighter, "uhc.announce.eliminated");
+        eliminate(fighter);
     }
 
     private boolean enemyKill(Fighter victim, EntityDeathEvent event) {
@@ -801,19 +799,15 @@ final class UhcSession implements GameSession {
                                 });
         if (!mob.isValid()) {
             dropPlayerLoot(player);
-            eliminate(fighter, "uhc.announce.eliminated");
+            eliminate(fighter);
             return;
         }
         Body body = new Body(mob, player);
         fighter.body = body;
         bodyOwners.put(mob.getUniqueId(), fighter);
         trackBodyChunk(body, mob.getLocation());
-        body.expiry =
-                Bukkit.getScheduler()
-                        .runTaskLater(
-                                services.plugin(), () -> expireBody(fighter), BODY_SECONDS * 20L);
         clearRoundLoot(player);
-        announce("uhc.announce.body", fighter.displayName(), TimeFormat.words(BODY_SECONDS));
+        announce("uhc.announce.body", fighter.displayName());
     }
 
     @Override
@@ -834,7 +828,7 @@ final class UhcSession implements GameSession {
         if (player.isDead()) player.spigot().respawn();
         Body body = fighter.body;
         if (body != null && !body.mob.isValid()) {
-            expireBody(fighter);
+            forfeitBody(fighter);
             body = null;
         }
         if (preparing || !fighter.alive) {
@@ -871,7 +865,7 @@ final class UhcSession implements GameSession {
             mob.remove();
             announce("uhc.announce.rejoined", fighter.displayName());
         } else if (body != null) {
-            expireBody(fighter);
+            forfeitBody(fighter);
             observe(player);
         }
         services.bossBars().sync(player);
@@ -883,10 +877,10 @@ final class UhcSession implements GameSession {
         Fighter fighter = roster.get(player.getUniqueId());
         if (!services.session().isRunning() || fighter == null || !fighter.alive) return;
         if (fighter.body != null) {
-            expireBody(fighter);
+            forfeitBody(fighter);
         } else {
             if (!player.isDead() && ownsCombat(player.getWorld())) dropPlayerLoot(player);
-            eliminate(fighter, "uhc.announce.eliminated");
+            eliminate(fighter);
         }
     }
 
@@ -908,7 +902,7 @@ final class UhcSession implements GameSession {
         player.setTotalExperience(0);
     }
 
-    private void expireBody(Fighter fighter) {
+    private void forfeitBody(Fighter fighter) {
         Body body = detachBody(fighter);
         Location where = body.mob.getLocation();
         for (ItemStack stack : body.storage) drop(where, stack);
@@ -916,7 +910,7 @@ final class UhcSession implements GameSession {
         for (EquipmentSlot slot : BODY_EQUIPMENT) drop(where, equipment.getItem(slot));
         dropExp(where, body.droppedExp());
         body.mob.remove();
-        eliminate(fighter, "uhc.announce.body_expired");
+        eliminate(fighter);
     }
 
     private static boolean droppable(ItemStack stack) {
@@ -959,15 +953,14 @@ final class UhcSession implements GameSession {
         Body body = fighter.body;
         fighter.body = null;
         bodyOwners.remove(body.mob.getUniqueId());
-        body.expiry.cancel();
         releaseTicket(body.chunk);
         return body;
     }
 
-    private void eliminate(Fighter fighter, String key) {
+    private void eliminate(Fighter fighter) {
         if (!fighter.alive) return;
         fighter.alive = false;
-        announce(key, fighter.displayName());
+        announce("uhc.announce.eliminated", fighter.displayName());
         scheduleFinishCheck();
     }
 
