@@ -491,7 +491,8 @@ final class OneShotSession implements PartyRoundSession {
         if (scored) {
             Player p = player(killer);
             dirtyAmmo.add(killer);
-            p.showTitle(
+            PartyText.showTitle(
+                    p,
                     Title.title(
                             tr("you_killed"),
                             name(id).append(Component.text(" • ")).append(tr("kill_refill")),

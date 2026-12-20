@@ -315,6 +315,10 @@ final class MinersSession implements PartyRoundSession {
         compass.editMeta(
                 meta -> {
                     meta.displayName(text(I18n.tr("party.rounds.miners.compass.name")));
+                    meta.lore(
+                            java.util.Arrays.stream(MinersOre.values())
+                                    .map(ore -> ore.description.color(NamedTextColor.GRAY))
+                                    .toList());
                     meta.getPersistentDataContainer()
                             .set(COMPASS, PersistentDataType.BYTE, (byte) 1);
                 });
@@ -324,8 +328,6 @@ final class MinersSession implements PartyRoundSession {
         p.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 60000, 0, true, false));
         teleport(p, arena.spawn(cells.get(p.getUniqueId())));
         freeze.freeze(p);
-        for (MinersOre ore : MinersOre.values())
-            p.sendMessage(ore.description.color(NamedTextColor.GRAY));
         p.sendMessage(text(I18n.tr("party.rounds.miners.loot.instructions")));
     }
 
@@ -420,7 +422,7 @@ final class MinersSession implements PartyRoundSession {
                                 Duration.ofMillis(100),
                                 Duration.ofSeconds(3),
                                 Duration.ofMillis(200)));
-        for (Player p : services.session().audiencePlayers()) p.showTitle(message);
+        for (Player p : services.session().audiencePlayers()) PartyText.showTitle(p, message);
     }
 
     private Player nearest(Player p) {

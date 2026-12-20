@@ -8,6 +8,7 @@ import me.petr1furious.potatominigames.i18n.I18n;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import net.kyori.adventure.title.Title;
 
 import org.bukkit.*;
 import org.bukkit.block.Block;
@@ -156,10 +157,13 @@ final class GarticPhoneSession extends PartySurvivalSession {
                         case GUESS -> tr("write_guess");
                         default -> Component.empty();
                     };
-            player.sendMessage(text(instruction));
-            player.showTitle(
-                    net.kyori.adventure.title.Title.title(
-                            text(tr("turn", state.turn() + 1, state.turns())), instruction));
+            player.sendMessage(I18n.render(text(instruction), player));
+            Component cue =
+                    state.phase() == GarticPhoneState.Phase.BUILD
+                            ? tr("chat_hint")
+                            : tr("phase." + state.phase().name().toLowerCase(Locale.ROOT));
+            PartyText.showTitle(
+                    player, Title.title(text(tr("turn", state.turn() + 1, state.turns())), cue));
         }
     }
 
@@ -196,13 +200,13 @@ final class GarticPhoneSession extends PartySurvivalSession {
         }
         if (elapsed % 20 == 0 && state.phase() == GarticPhoneState.Phase.BUILD)
             for (Player player : alivePlayers()) {
+                UUID id = player.getUniqueId();
+                if (state.ready(id)) continue;
+                Component prompt =
+                        stepText(state.previous(id), state.chainIndex(id), state.turn() - 1);
                 player.sendActionBar(
-                        tr(
-                                "build_prompt",
-                                stepText(
-                                        state.previous(player.getUniqueId()),
-                                        state.chainIndex(player.getUniqueId()),
-                                        state.turn() - 1)));
+                        Component.text(
+                                PartyText.preview(I18n.plain(prompt, player.locale()), 280)));
             }
     }
 
@@ -227,12 +231,20 @@ final class GarticPhoneSession extends PartySurvivalSession {
                             revealStep + 1,
                             names.get(step.author()),
                             stepText(step, revealChain, revealStep)));
-        announceTitle(
-                tr("chain", revealChain + 1, roster.size(), names.get(roster.get(revealChain))),
-                step.build() == null
-                        ? stepText(step, revealChain, revealStep)
-                        : tr("built_by", names.get(step.author())),
-                3);
+        for (Player viewer : services.session().audiencePlayers()) {
+            Component detail =
+                    step.build() == null
+                            ? Component.text(
+                                    PartyText.preview(
+                                            I18n.plain(
+                                                    stepText(step, revealChain, revealStep),
+                                                    viewer.locale()),
+                                            144))
+                            : tr("built_by", names.get(step.author()));
+            PartyText.showTitle(
+                    viewer,
+                    Title.title(text(tr("chain_number", revealChain + 1, roster.size())), detail));
+        }
         PartySounds.play(
                 services.session().audiencePlayers(), Sound.BLOCK_NOTE_BLOCK_BELL, .6f, 1.2f);
         if (++revealStep >= state.chain(revealChain).size()) {
@@ -497,7 +509,10 @@ final class GarticPhoneSession extends PartySurvivalSession {
 
     @Override
     List<Component> sidebarLines(Player player, Component line) {
-        return List.of(line, tr("cooperative"));
+        if (state.phase() == GarticPhoneState.Phase.BUILD) {
+            return List.of(tr("blocks"), tr("finish_build"));
+        }
+        return List.of(tr("cooperative"));
     }
 
     @Override

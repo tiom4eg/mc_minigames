@@ -328,7 +328,10 @@ final class BuildMemorySession extends PartySurvivalSession {
                 && player.getInventory().getHeldItemSlot() == 8) {
             e.setCancelled(true);
             if (ready.add(player.getUniqueId())) {
-                say(I18n.tr("party.rounds.build_memory.player_ready", player.getName()));
+                player.sendActionBar(
+                        I18n.render(
+                                I18n.tr("party.rounds.build_memory.player_ready", player.getName()),
+                                player));
                 player.playSound(
                         player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, .7f, 1.2f);
             }

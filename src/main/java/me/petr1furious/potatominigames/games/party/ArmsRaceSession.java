@@ -444,7 +444,8 @@ final class ArmsRaceSession implements PartyRoundSession {
                                         name(creditedAttacker),
                                         name(victimId)));
         if (killerId != null)
-            killer.showTitle(
+            PartyText.showTitle(
+                    killer,
                     Title.title(
                             text("arms.you_killed", NamedTextColor.GOLD),
                             name(victimId)

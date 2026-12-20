@@ -2,6 +2,8 @@ package me.petr1furious.potatominigames.games.party;
 
 import static me.petr1furious.potatominigames.games.party.PartyScoringCheck.check;
 
+import me.petr1furious.potatominigames.i18n.I18n;
+
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.InputStreamReader;
@@ -11,6 +13,7 @@ import java.util.*;
 
 public final class PartyPolishCheck {
     public static void main(String[] args) throws Exception {
+        localizedPrompts();
         var yaml =
                 YamlConfiguration.loadConfiguration(
                         new InputStreamReader(
@@ -103,5 +106,52 @@ public final class PartyPolishCheck {
         var f = target.getClass().getDeclaredField(name);
         f.setAccessible(true);
         f.set(target, value);
+    }
+
+    private static void localizedPrompts() {
+        var modes = new ArrayList<>(PartyGamesState.MODES);
+        modes.addAll(List.of("party_games", "gartic_phone", "sumo_ffa"));
+        for (var locale : List.of(Locale.US, Locale.forLanguageTag("ru-RU"))) {
+            for (String mode : modes) {
+                fits(I18n.plain(I18n.tr("party.rounds.mode." + mode), locale), 144);
+                fits(I18n.plain(I18n.tr("party.rounds.description." + mode), locale), 260);
+            }
+            for (var ore : MinersOre.values()) fits(I18n.plain(ore.description, locale), 204);
+            for (var task : WaitForItRound.Task.values()) {
+                fits(I18n.plain(WaitForItSession.taskText(task, "name"), locale), 144);
+                for (int step = 0; step <= task.needed; step++) {
+                    fits(I18n.plain(WaitForItSession.objective(task, step), locale), 288);
+                }
+            }
+            fits(
+                    I18n.plain(I18n.tr("party.rounds.party_games.your_result", 12, 3, 60), locale),
+                    288);
+            fits(I18n.plain(I18n.tr("party.rounds.gartic_phone.chat_hint"), locale), 144);
+            for (String prompt :
+                    List.of("Ж".repeat(120), "a big purple house ".repeat(6), "🐈".repeat(60))) {
+                var full =
+                        I18n.plain(
+                                I18n.tr("party.rounds.gartic_phone.build_prompt", prompt), locale);
+                check(full.contains(prompt), "Keep the entire player prompt in chat");
+                for (int budget : List.of(144, 280)) {
+                    var preview = PartyText.preview(prompt, budget);
+                    fits(preview, budget);
+                    check(
+                            preview.endsWith("…")
+                                    && !Character.isHighSurrogate(
+                                            preview.charAt(preview.length() - 2)),
+                            "Preview respects Unicode code points");
+                }
+            }
+            check(
+                    PartyText.preview("Blue cat", 144).equals("Blue cat"),
+                    "Short prompts are unchanged");
+        }
+    }
+
+    private static void fits(String text, int budget) {
+        check(
+                !text.isBlank() && PartyText.width(text) <= budget,
+                "Too wide or blank for " + budget + "px: " + text);
     }
 }

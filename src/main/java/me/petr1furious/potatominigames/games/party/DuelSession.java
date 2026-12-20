@@ -1032,16 +1032,12 @@ final class DuelSession implements PartyRoundSession {
                                     NamedTextColor.AQUA,
                                     scheduleIndex,
                                     tournament.schedule().size()));
-            lines.add(
-                    text(
-                            "hud.score",
-                            NamedTextColor.WHITE,
-                            name(match.pair().first()),
-                            match.wins(match.pair().first()),
-                            match.wins(match.pair().second()),
-                            name(match.pair().second())));
-            if (!(services.session().game() instanceof RankedGame))
-                for (UUID id : tournament.standings().stream().limit(8).toList()) {
+            for (UUID id : List.of(match.pair().first(), match.pair().second())) {
+                lines.add(text("hud.points", NamedTextColor.WHITE, name(id), match.wins(id)));
+            }
+            if (!(services.session().game() instanceof RankedGame)) {
+                lines.add(text("hud.standings", NamedTextColor.AQUA));
+                for (UUID id : tournament.standings().stream().limit(3).toList()) {
                     lines.add(
                             text(
                                     "hud.points",
@@ -1049,6 +1045,7 @@ final class DuelSession implements PartyRoundSession {
                                     name(id),
                                     tournament.points(id)));
                 }
+            }
         } else lines.add(text("hud.training", NamedTextColor.YELLOW));
         for (Player p : services.participants().onlinePlayers()) {
             List<Component> own = new ArrayList<>(lines);
@@ -1669,7 +1666,8 @@ final class DuelSession implements PartyRoundSession {
                                         : new Object[] {name(killer), name(victim.getUniqueId())}));
         Player winner = killer == null ? null : player(killer);
         if (winner != null && !winner.isDead())
-            winner.showTitle(
+            PartyText.showTitle(
+                    winner,
                     Title.title(
                             text(
                                     ringOut ? "death.you_pushed" : "death.you_killed",
@@ -1683,7 +1681,8 @@ final class DuelSession implements PartyRoundSession {
         if (!fighting(player)) return;
         UUID killer = recentKiller(player);
         announceDeath(player, killer, true);
-        player.showTitle(
+        PartyText.showTitle(
+                player,
                 Title.title(
                         text("death.eliminated", NamedTextColor.RED),
                         killer == null

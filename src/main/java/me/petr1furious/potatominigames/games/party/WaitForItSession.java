@@ -172,10 +172,11 @@ final class WaitForItSession extends PartySurvivalSession {
             teleport(player, spawn);
             attempts.put(id, new Attempt(spawn, elapsed()));
             equipTask(player, task, tools);
-            player.showTitle(
+            PartyText.showTitle(
+                    player,
                     Title.title(
+                            Component.empty(),
                             text(taskText(task, "name")),
-                            taskText(task, "hint").color(NamedTextColor.WHITE),
                             Title.Times.times(
                                     Duration.ZERO,
                                     Duration.ofMillis(1050),
@@ -219,8 +220,8 @@ final class WaitForItSession extends PartySurvivalSession {
                 var result =
                         I18n.tr(KEY + "award", points, round.score(id))
                                 .color(points == 0 ? NamedTextColor.GRAY : NamedTextColor.GREEN);
-                player.sendActionBar(result);
-                player.showTitle(
+                PartyText.showTitle(
+                        player,
                         Title.title(
                                 Component.empty(),
                                 result,
@@ -306,9 +307,7 @@ final class WaitForItSession extends PartySurvivalSession {
         if (!playing() || task == null) return List.of(line);
         var id = player.getUniqueId();
         var lines = new ArrayList<Component>();
-        lines.add(line.color(NamedTextColor.YELLOW));
         lines.add(taskText(task, "name").color(NamedTextColor.GOLD));
-        lines.add(taskText(task, "hint").color(NamedTextColor.WHITE));
         lines.add(scoring(task).color(NamedTextColor.AQUA));
         if (alive(player))
             lines.add(I18n.tr(KEY + "total", round.score(id)).color(NamedTextColor.GREEN));

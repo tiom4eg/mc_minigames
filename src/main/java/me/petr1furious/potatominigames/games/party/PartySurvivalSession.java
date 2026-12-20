@@ -265,7 +265,8 @@ abstract class PartySurvivalSession implements PartyRoundSession, Listener {
                                 Duration.ofMillis(100),
                                 Duration.ofSeconds(seconds),
                                 Duration.ofMillis(150)));
-        for (Player player : services.session().audiencePlayers()) player.showTitle(message);
+        for (Player player : services.session().audiencePlayers())
+            PartyText.showTitle(player, message);
     }
 
     private void tickGame() {
@@ -430,7 +431,7 @@ abstract class PartySurvivalSession implements PartyRoundSession, Listener {
         else if (!playing)
             line = I18n.tr("party.rounds.starts_in", Math.max(1, (countdownEnd - tick + 19) / 20));
         else line = status();
-        bar.name(text(I18n.tr("party.rounds.status", title, line)));
+        bar.name(text(line));
         if (preparing != null) bar.progress(0);
         else
             bar.progress(
@@ -447,7 +448,6 @@ abstract class PartySurvivalSession implements PartyRoundSession, Listener {
         return List.of(
                 I18n.tr("party.rounds.remaining", standings.survivors().size(), names.size())
                         .color(NamedTextColor.WHITE),
-                line.color(NamedTextColor.YELLOW),
                 I18n.tr("party.rounds.time", TimeFormat.clock(elapsed() / 20))
                         .color(NamedTextColor.GRAY));
     }

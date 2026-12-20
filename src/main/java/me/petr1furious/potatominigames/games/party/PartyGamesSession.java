@@ -222,17 +222,21 @@ final class PartyGamesSession extends PartyRoundForwarder {
         phase = Phase.TRANSITION;
         PartySounds.play(
                 services.session().audiencePlayers(), Sound.ENTITY_PLAYER_LEVELUP, .6f, 1.2f);
-        services.messages().broadcast(text(I18n.tr("party.rounds.party_games.round_results")));
-        for (var group : result.places())
-            for (UUID id : group)
-                services.messages()
-                        .broadcast(
-                                text(
-                                        I18n.tr(
-                                                "party.rounds.party_games.round_result",
-                                                result.place(id),
-                                                names.get(id),
-                                                result.awards().get(id))));
+        // The sidebar shows the overall standings during the break.
+        var awards = result.awards();
+        for (Player player : services.session().audiencePlayers()) {
+            UUID id = player.getUniqueId();
+            if (!awards.containsKey(id)) continue;
+            player.sendMessage(
+                    I18n.render(
+                            text(
+                                    I18n.tr(
+                                            "party.rounds.party_games.your_result",
+                                            result.place(id),
+                                            awards.get(id),
+                                            state.score().points(id))),
+                            player));
+        }
         // Never reset players or unload a world while inside its death/damage callback.
         transition =
                 Bukkit.getScheduler()

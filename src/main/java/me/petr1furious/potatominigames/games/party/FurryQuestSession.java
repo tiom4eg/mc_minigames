@@ -140,8 +140,7 @@ final class FurryQuestSession extends PartySurvivalSession {
                 player.getInventory().setItem(1, hunterTool(MARKER, "marker", player));
                 player.getInventory().setItem(3, hunterTool(CHASE_AXE, "chase_axe", player));
                 player.sendMessage(message("sniper"));
-                player.sendMessage(message("mark_guide"));
-                player.sendMessage(message("chase_guide"));
+                player.sendMessage(message("tools"));
             } else {
                 FurryQuestDisguise agent = new FurryQuestDisguise(player, animals.next());
                 agents.put(id, agent);
@@ -154,7 +153,6 @@ final class FurryQuestSession extends PartySurvivalSession {
                                 "agent",
                                 Component.translatable(agent.animal.getType().translationKey())));
                 player.sendMessage(message("task_guide"));
-                for (var task : quest.assignments(id)) player.sendMessage(mission(id, task));
             }
             player.getInventory().setHeldItemSlot(0);
         }
@@ -596,7 +594,12 @@ final class FurryQuestSession extends PartySurvivalSession {
 
     private ItemStack hunterTool(Material material, String key, Player hunter) {
         ItemStack item = new ItemStack(material);
-        item.editMeta(meta -> meta.itemName(I18n.render(message(key), hunter)));
+        item.editMeta(
+                meta -> {
+                    meta.itemName(I18n.render(message(key), hunter));
+                    String guide = material == MARKER ? "mark_guide" : "chase_guide";
+                    meta.lore(List.of(I18n.render(message(guide), hunter)));
+                });
         return item;
     }
 
@@ -652,7 +655,7 @@ final class FurryQuestSession extends PartySurvivalSession {
 
     @Override
     List<Component> sidebarLines(Player player, Component line) {
-        var lines = new ArrayList<>(List.of(line));
+        var lines = new ArrayList<Component>();
         if (quest == null) return lines;
         UUID id = player.getUniqueId();
         if (quest.sniper().equals(id)) {
