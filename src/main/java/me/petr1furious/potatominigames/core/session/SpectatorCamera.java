@@ -87,7 +87,9 @@ public final class SpectatorCamera implements Listener {
     }
 
     private static boolean isFollower(ActiveSession session, Player viewer) {
-        if (viewer.getGameMode() != GameMode.SPECTATOR || session.gameSession() == null) {
+        if (viewer.getGameMode() != GameMode.SPECTATOR
+                || session.gameSession() == null
+                || !session.gameSession().allowSpectatorCamera()) {
             return false;
         }
         return session.isSpectator(viewer)

@@ -49,6 +49,7 @@ import me.petr1furious.potatominigames.games.pillars.PillarsReplays;
 import me.petr1furious.potatominigames.games.pubg.PubgGame;
 import me.petr1furious.potatominigames.games.rounds.RoundsGame;
 import me.petr1furious.potatominigames.games.tanks.TanksGame;
+import me.petr1furious.potatominigames.games.uhc.UhcGame;
 import me.petr1furious.potatominigames.games.warfare.WarfareGame;
 import me.petr1furious.potatominigames.i18n.I18n;
 
@@ -131,6 +132,7 @@ public final class PotatoMinigamesPlugin extends JavaPlugin {
         sessions.registerGame(new TanksGame(configs));
         sessions.registerGame(new PubgGame(configs));
         sessions.registerGame(new ClashGame(configs));
+        sessions.registerGame(new UhcGame());
 
         QueueService queues = new QueueService(this, sessions, lobby);
         queues.createQueues(configs);
@@ -174,7 +176,8 @@ public final class PotatoMinigamesPlugin extends JavaPlugin {
         pluginManager.registerEvents(queues, this);
         pluginManager.registerEvents(menu, this);
         pluginManager.registerEvents(camera, this);
-        pluginManager.registerEvents(new DimensionLinkListener(this, throwawayWorlds), this);
+        pluginManager.registerEvents(
+                new DimensionLinkListener(this, throwawayWorlds, sessions), this);
 
         // Snapshots can point into worlds other plugins load.
         getServer().getScheduler().runTask(this, playerState::loadSaved);

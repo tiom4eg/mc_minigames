@@ -1,3 +1,8 @@
+queue.settings: "Настройки матча"
+queue.settings_edit: "Нажмите, чтобы настроить это лобби."
+queue.settings_host: "Настройки меняет только организатор — первый игрок в очереди."
+queue.settings_stale: "Очередь или её настройки изменились. Откройте настройки матча заново."
+queue.settings_updated: "<arg:0> изменил настройки матча. Отсчёт и голоса за старт сброшены."
 command.no_selector_players: "Игроки, соответствующие <arg:0>, не найдены."
 command.players_before_option: "Укажите игроков перед <arg:0> <arg:1>: <arg:2>"
 command.unknown_mode_player: "Неизвестный режим или игрок: <arg:0> (режимы: <arg:1>)"

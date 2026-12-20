@@ -4,14 +4,18 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 
+import me.petr1furious.potatominigames.core.command.CommandFailure;
 import me.petr1furious.potatominigames.core.team.TeamColor;
 import me.petr1furious.potatominigames.core.team.TeamLineup;
 
 import net.kyori.adventure.text.Component;
 
 import org.bukkit.Material;
+import org.bukkit.entity.Player;
 
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 public interface Minigame {
 
@@ -101,6 +105,12 @@ public interface Minigame {
     /** 0 for no limit; configurable per queue. */
     default int maxPlayers(String mode) {
         return 0;
+    }
+
+    /** Resolves whole-roster team policies before individual team assignment. */
+    default Map<UUID, TeamColor> resolveStartTeams(
+            String mode, List<Player> roster, Map<UUID, TeamColor> picks) throws CommandFailure {
+        return picks;
     }
 
     /** Zero allows unrestricted team picks. */

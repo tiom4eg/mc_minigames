@@ -584,7 +584,49 @@ public final class QueueMenu implements Listener {
             openBallot(player, queue, ballots.get(step));
         } else if (!queue.teamColors().isEmpty()) {
             openTeams(player, queue);
+        } else if (queue.game() instanceof QueueSettings settings) {
+            Holder holder =
+                    show(
+                            player,
+                            queue.displayName(),
+                            List.of(queueSettingsEntry(queue, settings)),
+                            backFrom(queue, step),
+                            null);
+            holder.queue = queue;
         }
+    }
+
+    private Entry queueSettingsEntry(QueueService.Queue queue, QueueSettings settings) {
+        return new Entry(
+                viewer -> {
+                    List<Component> lore =
+                            new ArrayList<>(settings.settingsSummary(queue.settings()));
+                    lore.add(
+                            I18n.tr(
+                                            queue.canEditSettings(viewer)
+                                                    ? "core.queue.settings_edit"
+                                                    : "core.queue.settings_host")
+                                    .color(NamedTextColor.GRAY));
+                    return infoIcon(Material.WRITABLE_BOOK, I18n.tr("core.queue.settings"), lore);
+                },
+                player -> {
+                    requireQueued(player, queue);
+                    if (!queue.canEditSettings(player)) {
+                        throw new CommandFailure(I18n.tr("core.queue.settings_host"));
+                    }
+                    long revision = queue.settingsRevision();
+                    fromInventory(
+                            player,
+                            () -> {
+                                if (!queue.canEditSettings(player)
+                                        || revision != queue.settingsRevision()) return;
+                                settings.editSettings(
+                                        player,
+                                        queue.settings(),
+                                        options -> queue.updateSettings(player, revision, options),
+                                        () -> openPicks(player, queue));
+                            });
+                });
     }
 
     /** Back from the first pick menu: the mode menu, or the game menu for one mode. */
@@ -671,6 +713,9 @@ public final class QueueMenu implements Listener {
                                 else queues.pickSlot(clicker, slot);
                             }));
         }
+        if (queue.game() instanceof QueueSettings settings) {
+            entries.add(queueSettingsEntry(queue, settings));
+        }
         Entry back = backFrom(queue, queue.ballots().size());
         Entry auto =
                 new Entry(
@@ -692,7 +737,9 @@ public final class QueueMenu implements Listener {
     /** Queued with a vote or team to pick. */
     private static boolean hasPicks(Player player, QueueService.Queue queue) {
         return queue.contains(player.getUniqueId())
-                && (!queue.ballots().isEmpty() || !queue.teamColors().isEmpty());
+                && (queue.game() instanceof QueueSettings
+                        || !queue.ballots().isEmpty()
+                        || !queue.teamColors().isEmpty());
     }
 
     private static void requireQueued(Player player, QueueService.Queue queue)

@@ -9,6 +9,7 @@ import me.petr1furious.potatominigames.core.team.TeamColor;
 
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -38,6 +39,7 @@ import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.world.LootGenerateEvent;
 
 import java.util.Collection;
 import java.util.List;
@@ -128,6 +130,14 @@ public interface GameSession {
 
     default void onTeamChange(Player player, TeamColor team) {}
 
+    default boolean allowSpectatorCamera() {
+        return true;
+    }
+
+    default boolean allowPortals() {
+        return true;
+    }
+
     // Event hooks, forwarded only while RUNNING.
 
     default void onPlayerRespawn(PlayerRespawnEvent event) {}
@@ -137,6 +147,10 @@ public interface GameSession {
     default void onPlayerDeath(PlayerDeathEvent event) {}
 
     default void onBlockBreak(BlockBreakEvent event) {}
+
+    default void onBlockDrops(BlockDropItemEvent event) {}
+
+    default void onLootGenerate(LootGenerateEvent event) {}
 
     default void onBlockPlace(BlockPlaceEvent event) {}
 

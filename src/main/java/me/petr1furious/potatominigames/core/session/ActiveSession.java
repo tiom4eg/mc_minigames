@@ -225,7 +225,10 @@ public final class ActiveSession {
         elapsedSeconds = 0;
         test = options.containsKey(TEST_OPTION) || roster.size() == 1;
         try {
-            teams.configureStart(teamPicks, !queued, game.teamColors(mode));
+            teams.configureStart(
+                    game.resolveStartTeams(mode, roster, teamPicks),
+                    !queued,
+                    game.teamColors(mode));
             teams.attach(participants);
             session =
                     game.createSession(

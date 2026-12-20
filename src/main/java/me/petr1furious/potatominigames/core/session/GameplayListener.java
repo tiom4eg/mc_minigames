@@ -15,6 +15,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -46,6 +47,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.world.LootGenerateEvent;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -122,6 +124,19 @@ public final class GameplayListener implements Listener {
                 event.getBlock().getWorld(),
                 session -> session.onBlockBreak(event),
                 event.getPlayer());
+    }
+
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGHEST)
+    public void onBlockDrops(BlockDropItemEvent event) {
+        dispatch(
+                event.getBlock().getWorld(),
+                session -> session.onBlockDrops(event),
+                event.getPlayer());
+    }
+
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGHEST)
+    public void onLootGenerate(LootGenerateEvent event) {
+        dispatch(event.getWorld(), session -> session.onLootGenerate(event));
     }
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGHEST)

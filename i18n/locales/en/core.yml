@@ -1,3 +1,8 @@
+queue.settings: "Match settings"
+queue.settings_edit: "Click to configure this lobby."
+queue.settings_host: "Only the host (first player in the queue) can change these settings."
+queue.settings_stale: "The queue or its settings changed. Reopen match settings."
+queue.settings_updated: "<arg:0> changed the match settings. The start countdown and votes have reset."
 command.no_selector_players: "No players match <arg:0>."
 command.players_before_option: "Give players before the <arg:0> <arg:1>: <arg:2>"
 command.unknown_mode_player: "Unknown mode or player: <arg:0> (modes: <arg:1>)"

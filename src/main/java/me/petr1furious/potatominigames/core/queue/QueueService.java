@@ -86,7 +86,7 @@ public final class QueueService implements Listener {
         private final Property<Boolean> enabled;
         private final Property<Integer> minPlayers;
         private final Property<Integer> maxPlayers;
-        private final Set<UUID> members = new LinkedHashSet<>();
+        private final LinkedHashSet<UUID> members = new LinkedHashSet<>();
         private final Set<UUID> votes = new LinkedHashSet<>();
         private final Map<UUID, TeamColor> teamPicks = new LinkedHashMap<>();
         final TeamLineup lineup;
@@ -96,6 +96,9 @@ public final class QueueService implements Listener {
 
         /** Seconds left, or null while not counting down. */
         private Integer countdown;
+
+        private Map<String, String> settings = Map.of();
+        private long settingsRevision;
 
         private Queue(Minigame game, String mode, PropertyBag bag) {
             this.game = game;
@@ -112,6 +115,37 @@ public final class QueueService implements Listener {
 
         public String mode() {
             return mode;
+        }
+
+        Map<String, String> settings() {
+            return settings;
+        }
+
+        long settingsRevision() {
+            return settingsRevision;
+        }
+
+        boolean canEditSettings(Player player) {
+            return game instanceof QueueSettings
+                    && !members.isEmpty()
+                    && members.getFirst().equals(player.getUniqueId());
+        }
+
+        void updateSettings(Player player, long expectedRevision, Map<String, String> options)
+                throws CommandFailure {
+            if (!canEditSettings(player)
+                    || settingsRevision != expectedRevision
+                    || running().isPresent()) {
+                throw new CommandFailure(I18n.tr("core.queue.settings_stale"));
+            }
+            if (settings.equals(options)) return;
+            settings = Map.copyOf(options);
+            settingsRevision++;
+            votes.clear();
+            countdown = null;
+            for (Player member : online(this)) {
+                QUEUE.send(member, I18n.tr("core.queue.settings_updated", player.getName()));
+            }
         }
 
         public Optional<ActiveSession> running() {
@@ -833,7 +867,8 @@ public final class QueueService implements Listener {
             }
             return;
         }
-        Map<String, String> options = new LinkedHashMap<>();
+        Map<String, String> settings = queue.settings;
+        Map<String, String> options = new LinkedHashMap<>(settings);
         for (Ballot ballot : queue.ballots()) {
             String winner = queue.decide(ballot);
             if (winner != null) {
@@ -891,6 +926,7 @@ public final class QueueService implements Listener {
                 player.sendMessage(failure.text());
             }
             queue.teamPicks.putAll(picks);
+            queue.settings = settings;
             ballotVotes.forEach(
                     (key, votes) ->
                             votes.forEach(
@@ -947,7 +983,12 @@ public final class QueueService implements Listener {
         if (queue == null) {
             return;
         }
+        if (queue.game instanceof QueueSettings && queue.canEditSettings(player)) {
+            // Invalidate dialogs from the previous host, even if they rejoin this queue.
+            queue.settingsRevision++;
+        }
         queue.members.remove(player.getUniqueId());
+        if (queue.members.isEmpty()) queue.settings = Map.of();
         queue.votes.remove(player.getUniqueId());
         queue.teamPicks.remove(player.getUniqueId());
         if (queue.lineup != null) queue.lineup.remove(player.getUniqueId());

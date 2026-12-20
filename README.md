@@ -18,6 +18,7 @@ A Paper plugin for running several minigames side by side. Players queue from a 
 | [Counter-Strike](src/main/java/me/petr1furious/potatominigames/games/cs/README.md) | `/play cs` | Bomb defusal, Wingman or Deathmatch on Dust II. |
 | [World of Tanks](src/main/java/me/petr1furious/potatominigames/games/tanks/README.md) | `/play tanks` | Fight with tanks and capture the enemy base. |
 | [PUBG](src/main/java/me/petr1furious/potatominigames/games/pubg/README.md) | `/play pubg` | Drop into the arena, search for gear and outlast every other player. |
+| [UHC](src/main/java/me/petr1furious/potatominigames/games/uhc/README.md) | `/play uhc solo` or `/play uhc teams` | Gather gear and survive a drifting world border with one life and no natural healing. |
 | [Clash Royale](src/main/java/me/petr1furious/potatominigames/games/clash/README.md) | `/play clash` | Build an 8-card deck, deploy troops, buildings and spells, and destroy enemy Crown Towers. |
 
 ## Playing: queues and the lobby

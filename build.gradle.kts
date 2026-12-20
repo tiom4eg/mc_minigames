@@ -58,6 +58,17 @@ val checkDuelRatings by
 
 tasks.check { dependsOn(checkDuelRatings) }
 
+for ((taskName, checkClass) in
+    mapOf("checkUhcTeams" to "UhcTeamsCheck", "checkUhcZone" to "UhcZoneCheck")) {
+    val uhcCheck =
+        tasks.register<JavaExec>(taskName) {
+            dependsOn(checks.classesTaskName)
+            classpath = checks.runtimeClasspath
+            mainClass.set("me.petr1furious.potatominigames.games.uhc.$checkClass")
+        }
+    tasks.check { dependsOn(uhcCheck) }
+}
+
 val checkPillarsPresets by
     tasks.registering(JavaExec::class) {
         dependsOn(checks.classesTaskName)

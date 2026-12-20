@@ -1,5 +1,9 @@
 package me.petr1furious.potatominigames.core.world;
 
+import me.petr1furious.potatominigames.core.game.GameSession;
+import me.petr1furious.potatominigames.core.session.ActiveSession;
+import me.petr1furious.potatominigames.core.session.SessionManager;
+
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
@@ -25,10 +29,20 @@ import java.util.List;
 public final class DimensionLinkListener implements Listener {
     private final JavaPlugin plugin;
     private final ThrowawayWorldService worlds;
+    private final SessionManager sessions;
 
-    public DimensionLinkListener(JavaPlugin plugin, ThrowawayWorldService worlds) {
+    public DimensionLinkListener(
+            JavaPlugin plugin, ThrowawayWorldService worlds, SessionManager sessions) {
         this.plugin = plugin;
         this.worlds = worlds;
+        this.sessions = sessions;
+    }
+
+    private boolean allowPortals(World world) {
+        return sessions.sessionOwning(world)
+                .map(ActiveSession::gameSession)
+                .map(GameSession::allowPortals)
+                .orElse(true);
     }
 
     private record CarriedState(
@@ -78,6 +92,10 @@ public final class DimensionLinkListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerPortal(PlayerPortalEvent event) {
         World from = event.getFrom().getWorld();
+        if (!allowPortals(from)) {
+            event.setCancelled(true);
+            return;
+        }
         String base = worlds.baseOf(from);
         if (base == null) {
             return;
@@ -98,6 +116,10 @@ public final class DimensionLinkListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEntityPortal(EntityPortalEvent event) {
         World from = event.getFrom().getWorld();
+        if (!allowPortals(from)) {
+            event.setCancelled(true);
+            return;
+        }
         String base = worlds.baseOf(from);
         if (base == null) {
             return;
@@ -131,6 +153,10 @@ public final class DimensionLinkListener implements Listener {
             return;
         }
         World respawnWorld = event.getRespawnLocation().getWorld();
+        if (respawnWorld != null
+                && sessions.sessionOf(event.getPlayer())
+                        .filter(session -> session.owns(respawnWorld))
+                        .isPresent()) return;
         if (respawnWorld == null || worlds.baseOf(respawnWorld) == null) {
             event.setRespawnLocation(overworld.getSpawnLocation());
         }
