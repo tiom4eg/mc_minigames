@@ -1,6 +1,7 @@
 package me.petr1furious.potatominigames.games.uhc;
 
 import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
+import com.destroystokyo.paper.event.player.PlayerStartSpectatingEntityEvent;
 import com.destroystokyo.paper.profile.PlayerProfile;
 
 import io.papermc.paper.event.player.AsyncChatEvent;
@@ -240,6 +241,7 @@ final class UhcSession implements GameSession {
             arenaAt = settings.limitSeconds() - Math.max(1, combatSeconds / 4);
         }
 
+        Bukkit.getPluginManager().registerEvents(extraEvents, services.plugin());
         for (Player player : services.participants().onlinePlayers()) {
             player.setGameMode(GameMode.SPECTATOR);
             if (!transfer(player, observerSpawn)) {
@@ -254,7 +256,6 @@ final class UhcSession implements GameSession {
                                 BossBar.Overlay.PROGRESS);
         services.bossBars().showAll(bar);
         items.registerRecipe();
-        Bukkit.getPluginManager().registerEvents(extraEvents, services.plugin());
         Bukkit.getScheduler()
                 .runTask(services.plugin(), () -> prepareSpawns(squads, new HashMap<>(), 0));
     }
@@ -652,16 +653,6 @@ final class UhcSession implements GameSession {
     }
 
     @Override
-    public boolean allowSpectatorCamera() {
-        return false;
-    }
-
-    @Override
-    public boolean mayFollowPlayers(Player participant) {
-        return false;
-    }
-
-    @Override
     public Location spectatorLocation(Player viewer) {
         return observerSpawn.clone();
     }
@@ -681,7 +672,10 @@ final class UhcSession implements GameSession {
 
     @Override
     public void onPlayerMove(PlayerMoveEvent event) {
-        if (services.session().isRunning() && observing(event.getPlayer())) {
+        Player player = event.getPlayer();
+        if (services.session().isRunning()
+                && observing(player)
+                && player.getSpectatorTarget() == null) {
             Location from = event.getFrom();
             Location to = event.getTo();
             if (from.getX() != to.getX() || from.getY() != to.getY() || from.getZ() != to.getZ()) {
@@ -693,9 +687,13 @@ final class UhcSession implements GameSession {
     @Override
     public void onPlayerTeleport(PlayerTeleportEvent event) {
         if (!services.session().isRunning() || observerSpawn == null) return;
-        if (observing(event.getPlayer()) && !observerSpawn.equals(event.getTo())) {
-            event.setCancelled(true);
-        } else if (ownsCombat(event.getFrom().getWorld())) {
+        if (observing(event.getPlayer())) {
+            Location to = event.getTo();
+            if (!observerSpawn.equals(to) && (preparing || !combatWorld.equals(to.getWorld()))) {
+                event.setCancelled(true);
+            }
+        }
+        if (ownsCombat(event.getFrom().getWorld())) {
             switch (event.getCause()) {
                 case NETHER_PORTAL, END_PORTAL, END_GATEWAY -> event.setCancelled(true);
                 default -> {}
@@ -881,6 +879,7 @@ final class UhcSession implements GameSession {
 
     @Override
     public void onParticipantLeave(Player player) {
+        observerChat.remove(player.getUniqueId());
         Fighter fighter = roster.get(player.getUniqueId());
         if (!services.session().isRunning() || fighter == null || !fighter.alive) return;
         if (fighter.body != null) {
@@ -1108,9 +1107,11 @@ final class UhcSession implements GameSession {
 
     @Override
     public void onInventoryOpen(InventoryOpenEvent event) {
-        if (event.getPlayer() instanceof Player player
-                && playing(player)
-                && event.getInventory() instanceof MerchantInventory) {
+        if (!(event.getPlayer() instanceof Player player)) return;
+        Location inventory = event.getInventory().getLocation();
+        if (observing(player) && inventory != null && ownsCombat(inventory.getWorld())) {
+            event.setCancelled(true);
+        } else if (playing(player) && event.getInventory() instanceof MerchantInventory) {
             event.setCancelled(true);
             tradeDenied(player);
         }
@@ -1191,12 +1192,23 @@ final class UhcSession implements GameSession {
             if (items.isGoldenHeadRecipe(event.getRecipe())) event.setCancelled(true);
         }
 
+        @EventHandler(ignoreCancelled = true)
+        public void onStartSpectating(PlayerStartSpectatingEntityEvent event) {
+            if (observing(event.getPlayer())
+                    && (!(event.getNewSpectatorTarget() instanceof Player target)
+                            || !playing(target))) {
+                event.setCancelled(true);
+            }
+        }
+
         @EventHandler
         public void onChangeWorld(PlayerChangedWorldEvent event) {
-            UUID id = event.getPlayer().getUniqueId();
-            World room = observerSpawn.getWorld();
-            if (event.getPlayer().getWorld().equals(room)) observerChat.add(id);
-            else if (event.getFrom().equals(room)) observerChat.remove(id);
+            Player player = event.getPlayer();
+            if (observing(player) && services.session().owns(player.getWorld())) {
+                observerChat.add(player.getUniqueId());
+            } else {
+                observerChat.remove(player.getUniqueId());
+            }
         }
 
         @EventHandler
