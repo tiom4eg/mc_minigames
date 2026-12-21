@@ -316,7 +316,8 @@ abstract class PartySurvivalSession implements PartyRoundSession, Listener {
                 spectate(player);
             }
         }
-        if (tick % 20 == 0) {
+        // A sliced build can finish between whole seconds. Keep warnings in sync with playTick.
+        if ((playing ? elapsed() : tick) % 20 == 0) {
             if (!playing) {
                 announceTitle(
                         Component.text(Math.max(1, (countdownEnd - tick + 19) / 20)), title, 1);

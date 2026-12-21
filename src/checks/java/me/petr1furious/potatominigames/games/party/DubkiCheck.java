@@ -11,15 +11,16 @@ import java.util.*;
 
 final class DubkiCheck {
     private static final UUID A = new UUID(0, 1), B = new UUID(0, 2), C = new UUID(0, 3);
-    private static final Point NORTH = new Point(0, -11);
-    private static final Point EAST = new Point(11, 0);
+    private static final Point NORTH = new Point(0, -9);
+    private static final Point SOUTH = new Point(0, 9);
     private static final Point CENTER = new Point(0, 0);
 
     static void run() {
+        smallLobbies();
+        DubkiEventCheck.run();
         loadAndRecovery();
         packetRace();
         roaming();
-        transitions();
         podium();
         court();
         hud();
@@ -28,51 +29,118 @@ final class DubkiCheck {
                 "Dubki VPN: routing, packets, events, finishes and playable court passed");
     }
 
+    private static void smallLobbies() {
+        for (int size = 1; size <= 16; size++) {
+            var n = new DubkiNetwork(new Random(37), size);
+            int count = size <= 3 ? 2 : size <= 5 ? 3 : 4;
+            var layout = n.layout;
+            check(
+                    layout.oaks.size() == count && layout.pads.size() == count + 1,
+                    "Match the number of oak servers to a lobby of " + size);
+            var speeds = new HashSet<Integer>();
+            var signals = new HashSet<Integer>();
+            for (Site site : layout.oaks) {
+                speeds.add(n.speed(site));
+                signals.add(n.signal(site));
+                for (Site other : layout.oaks)
+                    if (n.speed(site) > n.speed(other))
+                        check(
+                                n.signal(site) > n.signal(other),
+                                "Stronger signal on the faster oak");
+            }
+            check(
+                    speeds.size() == count
+                            && Collections.max(speeds) - Collections.min(speeds) == 9
+                            && (size > 5 || speeds.containsAll(Set.of(19, 10))),
+                    "Distinct speeds even with two servers");
+            check(signals.size() == count && signals.containsAll(Set.of(1, 4)), "Signal contrast");
+            for (int i = 0; i < 10; i++) n.step(Map.of(A, CENTER));
+            for (Site site : DubkiLayout.SQUARE.oaks) {
+                if (layout.oaks.contains(site)) continue;
+                check(
+                        n.speed(site) == 0
+                                && n.packet(site) == null
+                                && n.capacity(site) == 0
+                                && !n.jam(site),
+                        "Absent servers have no connection, collectible or gadget target");
+            }
+            check(n.guide(A) != null && layout.oaks.contains(n.guide(A)), "Route to a real oak");
+            check(n.layout == layout, "No terrain changes when players leave");
+        }
+        var n = new DubkiNetwork(new Random(19), 2);
+        n.step(Map.of(A, NORTH, B, SOUTH));
+        String label = I18n.plain(DubkiHud.label(n, Site.NL), Locale.ENGLISH);
+        check(
+                label.contains("%/s") && label.contains("▂▄▆█") && label.contains("1/1"),
+                "A yellow ring still shows its speed and four signal bars");
+        n.step(Map.of(A, NORTH, B, NORTH));
+        check(n.signal(Site.NL) == 0 && n.signal(Site.KZ) == 4, "Overloaded oak goes dark");
+        check((n.guide(A) == Site.KZ) != (n.guide(B) == Site.KZ), "One arrow for one vacancy");
+        var original = n.guide(A) == null ? B : A;
+        var other = original.equals(A) ? B : A;
+        for (int i = 0; i < 2 * SECOND - 1; i++) {
+            n.step(Map.of(A, NORTH, B, NORTH));
+            check(
+                    n.guide(original) == Site.KZ && n.guide(other) == null,
+                    "Allow time to react to an arrow");
+        }
+        n.step(Map.of(A, NORTH, B, NORTH));
+        check(
+                n.guide(other) == Site.KZ && n.guide(original) == null,
+                "Pass the arrow when a duelist stays put");
+        n.step(Map.of(original, NORTH, other, SOUTH));
+        check(n.rate(original) > 0 && n.rate(other) > 0, "Either player can resolve a standoff");
+    }
+
     private static void loadAndRecovery() {
-        var n = new DubkiNetwork(new Random(5), false);
-        var separated = Map.of(A, NORTH, B, EAST);
+        var n = new DubkiNetwork(new Random(5), 2);
+        var separated = Map.of(A, NORTH, B, SOUTH);
         n.step(separated);
         check(
-                n.link(A) == Site.NL && n.link(B) == Site.FI && n.progress(A) > 0,
+                n.link(A) == Site.NL && n.link(B) == Site.KZ && n.progress(A) > 0,
                 "Walk into a server to download");
         int first = n.progress(A);
         n.step(Map.of(A, NORTH, B, NORTH));
         check(
                 n.progress(A) == first && n.status(Site.NL) == Status.FULL && n.rate(A) == 0,
                 "The joining client stalls everyone on the same sample");
+        var row = I18n.plain(DubkiHud.row(n, Site.NL), Locale.ENGLISH);
+        check(row.contains("2/1"), "The sidebar still shows how crowded a stalled oak is");
         n.step(Map.of(A, NORTH, B, CENTER));
         check(
                 n.progress(A) == 2 * first && n.link(B) == null,
                 "Leaving immediately restores the other client");
-        n.step(Map.of(A, NORTH, B, NORTH, C, EAST));
+        n.step(Map.of(A, NORTH, B, NORTH, C, SOUTH));
         check(n.rate(A) > 0 && n.rate(A) < first && n.rate(A) == n.rate(B), "Shared bandwidth");
-        check(n.jam(Site.FI) && !n.jam(Site.NL), "One short disruption at a time");
+        check(n.jam(Site.KZ) && !n.jam(Site.NL), "One short disruption at a time");
         int before = n.progress(C);
-        n.step(Map.of(A, NORTH, B, EAST, C, EAST));
-        check(n.progress(C) == before && n.status(Site.FI) == Status.JAM, "Jammed transfers halt");
+        n.step(Map.of(A, NORTH, B, SOUTH, C, SOUTH));
+        check(n.progress(C) == before && n.status(Site.KZ) == Status.JAM, "Jammed transfers halt");
         for (int i = 0; i < 16; i++) n.step(separated);
         check(
-                n.rate(B) > 0 && n.link(C) == null && n.load(Site.FI) == 1,
+                n.rate(B) > 0 && n.link(C) == null && n.load(Site.KZ) == 1,
                 "Recovery and disconnect");
+        n = new DubkiNetwork(new Random(8), 16);
         var crowd = new LinkedHashMap<UUID, Point>();
-        for (int i = 0; i < 16; i++) crowd.put(new UUID(1, i), OAKS.get(i % 4).center);
+        for (int i = 0; i < 16; i++)
+            crowd.put(new UUID(1, i), n.layout.center(n.layout.oaks.get(i % 4)));
         n.step(crowd);
         for (var id : crowd.keySet())
             check(n.rate(id) >= 7, "Even a full queue gets at least 0.7%/s when evenly spread");
         int sum = 0;
-        for (var site : OAKS) sum += n.speed(site);
+        for (var site : n.layout.oaks) sum += n.speed(site);
         check(sum >= 40, "A balanced 16-player lobby can still average 1%/s before pickups");
     }
 
     private static void packetRace() {
-        var n = new DubkiNetwork(new Random(3), false);
-        var roster = Map.of(A, NORTH, B, NORTH, C, EAST);
+        var n = new DubkiNetwork(new Random(3), 3);
+        var roster = Map.of(A, NORTH, B, NORTH, C, SOUTH);
         for (int i = 0; i < 14; i++) n.step(roster);
         var at = n.packet(Site.NL);
         check(at != null && NORTH.distance2(at) > 4, "Packets reward movement");
         var farther = new Point(at.x() + .45, at.z());
         int old = n.progress(A);
-        n.step(Map.of(A, at, B, farther, C, EAST));
+        n.step(Map.of(A, at, B, farther, C, SOUTH));
         check(
                 n.bonus(A) == 125 && n.bonus(B) == 0 && n.progress(A) == old + n.rate(A) + 125,
                 "Nearest client wins a single 2.5% burst");
@@ -87,82 +155,31 @@ final class DubkiCheck {
     }
 
     private static void roaming() {
-        var n = new DubkiNetwork(new Random(9), false);
+        var n = new DubkiNetwork(new Random(9), 2);
         for (int i = 0; i < 10; i++) n.step(Map.of(A, CENTER));
         n.step(Map.of(A, n.packet(Site.NL)));
         int first = n.progress(A);
         for (int i = 0; i < 12; i++) n.step(Map.of(A, new Point(6, -6)));
-        n.step(Map.of(A, n.packet(Site.FI)));
+        n.step(Map.of(A, n.packet(Site.KZ)));
         check(
                 n.progress(A) == first + n.rate(A) + 200,
                 "A second oak within 6 seconds pays 4% for the detour");
         for (int i = 0; i < 12; i++) n.step(Map.of(A, new Point(6, -6)));
         int before = n.progress(A);
-        n.step(Map.of(A, n.packet(Site.FI)));
+        n.step(Map.of(A, n.packet(Site.KZ)));
         check(
                 n.progress(A) == before + n.rate(A) + 125,
                 "Staying on one oak cannot chain the roaming bonus");
-        for (int i = 0; i < 31; i++) n.step(Map.of(A, new Point(6, -6)));
-        before = n.progress(A);
-        n.step(Map.of(A, n.packet(Site.NL)));
-        check(
-                n.progress(A) == before + n.rate(A) + 125,
-                "An expired roaming window pays base value");
-    }
-
-    private static void transitions() {
-        var n = new DubkiNetwork(new Random(7), false);
-        var players = Map.of(A, NORTH, B, CENTER);
-        for (int i = 0; i < 40; i++) n.step(players);
-        check(n.preview() == Event.PREMIUM && n.link(B) == null, "Warn before opening the plaza");
-        for (int i = 0; i < 10; i++) n.step(players);
-        check(
-                n.event() == Event.PREMIUM && n.link(B) == Site.HUB && n.rate(B) > n.rate(A),
-                "Premium lane");
-        n.step(Map.of(A, CENTER, B, CENTER));
-        check(n.rate(A) == 0 && n.rate(B) == 0, "Premium serves just one");
-        for (int i = 51; i < 110; i++) n.step(Map.of(A, NORTH, B, new Point(5, 5)));
-        check(
-                n.event() == Event.PHONE && B.equals(n.host()),
-                "Player behind gets to share a hotspot");
-        n.step(Map.of(A, new Point(9, 1), B, EAST));
-        check(
-                n.link(A) == Site.PHONE && n.rate(A) > 20 && n.rate(B) > 0,
-                "Moving signal follows the host");
-        n.step(Map.of(A, n.packet(Site.NL), B, NORTH));
-        check(
-                n.link(A) == Site.PHONE && n.bonus(A) == 125 && n.packet(Site.NL) == null,
-                "A visible diamond is collectible even when the hotspot covers the oak");
-        n.step(Map.of(A, new Point(9, 1)));
-        check(n.host() == null && n.link(A) == Site.FI, "Leaving ends the mobile signal");
-
-        var seen = EnumSet.noneOf(Event.class);
-        var fresh = new DubkiNetwork(new Random(7), false);
-        for (int i = 1; i <= 450; i++) {
-            var target = fresh.target();
-            var stay = target == null ? NORTH : target.center;
-            fresh.step(Map.of(A, stay, B, new Point(5, 5)));
-            if (fresh.event() == null || target == null) continue;
-            boolean first = seen.add(fresh.event());
-            if (!first) continue;
-            switch (fresh.event()) {
-                case BAN, BLACKOUT -> check(fresh.rate(A) == 0, "Blocked");
-                case REVERSE -> {
-                    check(fresh.rate(A) < 0, "Reverse");
-                    String hud = I18n.plain(DubkiHud.action(fresh, A, null), Locale.ENGLISH);
-                    check(hud.contains("Reverse"), "A draining oak cannot report a download");
-                }
-                case TORRENT -> check(fresh.rate(A) > 0 && fresh.rate(A) <= 8, "Half rate");
-                default -> {}
-            }
-        }
-        check(
-                seen.containsAll(List.of(Event.BAN, Event.BLACKOUT, Event.REVERSE, Event.TORRENT)),
-                "Every disruption has an announced window");
+        var late = new DubkiNetwork(new Random(9), 2);
+        for (int i = 0; i < 10; i++) late.step(Map.of(A, CENTER));
+        late.step(Map.of(A, late.packet(Site.KZ)));
+        for (int i = 0; i < 31; i++) late.step(Map.of(A, CENTER));
+        late.step(Map.of(A, late.packet(Site.NL)));
+        check(late.bonus(A) == 125, "An expired roaming window pays base value");
     }
 
     private static void podium() {
-        var n = new DubkiNetwork(new Random(10), false);
+        var n = new DubkiNetwork(new Random(10), 3);
         var players = Map.of(A, NORTH, B, NORTH, C, new Point(6, 6));
         for (int step = 0; step < 450 && !n.done(); step++) n.step(players);
         check(
@@ -174,9 +191,9 @@ final class DubkiCheck {
                 "Shared first skips second");
         check(n.result(Set.of(B, C)).place(C) == 2, "Withdrawals cannot keep a podium place");
         int score = n.progress(A);
-        n.step(Map.of(A, EAST));
+        n.step(Map.of(A, SOUTH));
         check(n.progress(A) == score, "Presentation cannot alter results");
-        var solo = new DubkiNetwork(new Random(17), false);
+        var solo = new DubkiNetwork(new Random(17), 1);
         int steps = 0;
         while (!solo.done() && steps++ < 450) {
             var at = solo.packet(Site.NL);
@@ -185,7 +202,7 @@ final class DubkiCheck {
         check(
                 steps < 450 && solo.progress(A) == 5000,
                 "An active player can reach 100% before timeout");
-        var idle = new DubkiNetwork(new Random(17), false);
+        var idle = new DubkiNetwork(new Random(17), 1);
         for (int i = 0; i < 449; i++) idle.step(Map.of(A, new Point(5, 5)));
         check(!idle.done(), "Full 90 s clock");
         idle.step(Map.of(A, new Point(5, 5)));
@@ -195,14 +212,14 @@ final class DubkiCheck {
     }
 
     private static void hud() {
-        var network = new DubkiNetwork(new Random(17), false);
+        var network = new DubkiNetwork(new Random(17), 2);
         for (int i = 0; i < 450; i++) {
             network.step(Map.of(A, new Point(5, 5), B, new Point(-5, -5)));
             for (var locale : List.of(Locale.ENGLISH, Locale.forLanguageTag("ru"))) {
                 String banner = I18n.plain(DubkiHud.banner(network), locale);
                 check(!banner.isBlank() && PartyText.width(banner) <= 288, "Boss bar: " + banner);
                 if (i % 5 == 0)
-                    for (var site : PADS) {
+                    for (var site : network.layout.pads) {
                         String label = I18n.plain(DubkiHud.label(network, site), locale);
                         check(
                                 label.contains("/") && !label.contains("<arg:"),
@@ -224,7 +241,7 @@ final class DubkiCheck {
                     instruction.contains("100%") && PartyText.width(instruction) <= 288,
                     "The goal fits above the hotbar: " + instruction);
         }
-        var n = new DubkiNetwork(new Random(11), true);
+        var n = new DubkiNetwork(new Random(11), 6);
         var left = new Point(-.2, -11);
         var right = new Point(.2, -11);
         n.step(Map.of(A, right, B, new Point(.5, -11)));
@@ -235,7 +252,7 @@ final class DubkiCheck {
                 "Do not send both runners to one free slot");
         n.step(Map.of(A, right, B, left));
         check(n.guide(A) == forA && n.guide(B) == forB, "A small bump cannot flip routes");
-        n.step(Map.of(A, forA.center, B, forB.center));
+        n.step(Map.of(A, n.layout.center(forA), B, n.layout.center(forB)));
         check(
                 n.rate(A) > 0 && n.rate(B) > 0 && n.guide(A) == null && n.guide(B) == null,
                 "Following the two arrows immediately restores both downloads");
@@ -248,26 +265,12 @@ final class DubkiCheck {
         check(
                 suggestion != null && suggestion != Site.NL && suggestion != Site.HUB,
                 "Leave red for an open oak");
-        n.step(Map.of(A, EAST, B, new Point(0, -6)));
+        n.step(Map.of(A, SOUTH, B, new Point(0, -6)));
         check(n.guide(B) == Site.NL, "Guide picks the nearest open ring");
-        while (n.time() < 10) n.step(Map.of(A, CENTER, B, CENTER));
-        n.step(Map.of(A, n.packet(Site.NL), B, CENTER));
-        n.step(Map.of(A, n.packet(Site.FI), B, CENTER));
-        check(n.bonus(A) == 125, "Tournament diamonds always have the same value");
-        for (int i = 12; i < 450; i++) {
-            n.step(Map.of(A, new Point(6, 6), B, new Point(-6, -6)));
-            check(
-                    n.event() == null
-                            || Set.of(Event.PREMIUM, Event.PHONE, Event.BAN).contains(n.event()),
-                    "Tournament events only add a fast zone or close a ring");
-            for (var site : OAKS)
-                check(n.speed(site) >= 0, "Tournament progress never runs backwards");
-        }
     }
 
     private static void court() {
-        var tiles = new HashMap<List<Integer>, Material>();
-        DubkiArena.build((x, y, z, m) -> tiles.put(List.of(x, y, z), m));
+        for (var layout : DubkiLayout.values()) court(layout);
         for (int size = 1; size <= 16; size++) {
             var spawns = new ArrayList<Point>();
             for (int i = 0; i < size; i++) {
@@ -278,35 +281,74 @@ final class DubkiCheck {
                 check(start.distance2(CENTER) < 16, "Equal central start");
             }
         }
+    }
+
+    private static void court(DubkiLayout layout) {
+        var tiles = new HashMap<List<Integer>, Material>();
+        Scenery court = (x, y, z, m) -> tiles.put(List.of(x, y, z), m);
+        DubkiArena.build(court, layout);
+        var sliced = new HashMap<List<Integer>, Material>();
+        int[] writes = {0};
+        DubkiArena arena =
+                new DubkiArena(
+                        (x, y, z, m) -> {
+                            writes[0]++;
+                            sliced.put(List.of(x, y, z), m);
+                        },
+                        layout);
+        check(sliced.size() == 81, "Only the starting platform is placed before teleport");
+        for (int x = -4; x <= 4; x++)
+            for (int z = -4; z <= 4; z++)
+                check(sliced.containsKey(List.of(x, 0, z)), "Safe floor under every starting lane");
+        boolean ready;
+        do {
+            writes[0] = 0;
+            ready = arena.buildSlice(512);
+            check(writes[0] > 0 && writes[0] <= 512, "Bounded main-thread build");
+        } while (!ready);
+        check(sliced.equals(tiles), "Sliced court matches the complete plan");
         for (int x = -18; x <= 18; x++)
             for (int z = -18; z <= 18; z++) {
                 check(tiles.containsKey(List.of(x, 0, z)), "Continuous courtyard");
-                if (Math.max(Math.abs(x), Math.abs(z)) <= 14
-                        && Math.min(Math.abs(x), Math.abs(z)) <= 10)
+                Point p = new Point(x, z);
+                check(
+                        layout.boost(p)
+                                == (tiles.get(List.of(x, 0, z)) == Material.HONEYCOMB_BLOCK
+                                        || (tiles.get(List.of(x, 0, z)) == Material.GOLD_BLOCK
+                                                && !layout.covers(Site.HUB, p))),
+                        "Boost cross at " + p);
+                if (layout.pads.stream().anyMatch(site -> layout.covers(site, p))
+                        || p.distance2(CENTER) <= 121)
                     for (int y = 1; y <= 3; y++)
-                        check(
-                                !tiles.containsKey(List.of(x, y, z)),
-                                "Open sprint route at " + x + "," + z);
+                        check(!tiles.containsKey(List.of(x, y, z)), "Open run at " + p);
             }
-        for (var site : OAKS) {
-            int x = (int) site.center.x(), z = (int) site.center.z();
+        for (var site : layout.oaks) {
+            int x = (int) layout.center(site).x(), z = (int) layout.center(site).z();
             check(
                     tiles.get(List.of(x, 0, z)) == Material.SEA_LANTERN,
                     "Illuminated connection point");
             for (int i = 0; i < 4; i++) {
-                var p = site.pickup(i);
-                check(p.distance2(site.center) < 14, "All pickup points inside an oak");
+                var p = layout.pickup(site, i);
+                check(p.distance2(layout.center(site)) < 14, "All pickup points inside an oak");
+            }
+            for (int strength = 0; strength <= 4; strength++) {
+                DubkiArena.signal(court, layout, site, strength);
+                int lit = 0;
+                for (int level : List.of(5, 7, 9, 11))
+                    if (tiles.get(List.of(x, level, z)) == Material.SEA_LANTERN) lit++;
+                check(lit == strength, "Crown reflects the current Wi-Fi signal");
             }
         }
-        for (int sx : List.of(-1, 1))
-            for (int sz : List.of(-1, 1)) {
-                check(
-                        DubkiArena.boost(new Point(sx * 6, sz * 6))
-                                && !DubkiArena.boost(new Point(sx * 8, sz * 8))
-                                && tiles.get(List.of(sx * 6, 0, sz * 6))
-                                        == Material.HONEYCOMB_BLOCK,
-                        "Gold launch tiles coincide with sprint lanes");
-            }
+        for (Point boost : layout.boosts) {
+            check(
+                    layout.boost(boost)
+                            && tiles.get(List.of((int) boost.x(), 0, (int) boost.z()))
+                                    == Material.HONEYCOMB_BLOCK,
+                    "Boost tile");
+            check(
+                    layout.pads.stream().noneMatch(s -> layout.covers(s, boost)),
+                    "Boosts connect rings");
+        }
         for (int i = -18; i <= 18; i++)
             for (int y = 1; y <= 4; y++)
                 for (int edge : List.of(-19, 19))

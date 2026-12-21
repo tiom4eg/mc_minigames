@@ -28,11 +28,15 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 
 final class DubkiSession extends PartySurvivalSession {
     static final String ID = "dubki_vpn";
     private static final int DASH_TICKS = 80;
     private static final int KIT_TICKS = 240;
+    // Standalone and tournament games share one Party queue on the server thread.
+    // Keep just the last match's event IDs, never players, worlds or practice results.
+    private static Set<Event> lastMatch = Set.of();
 
     private enum Gadget {
         CABLE(Material.LEAD),
@@ -51,6 +55,7 @@ final class DubkiSession extends PartySurvivalSession {
         Gadget gadget;
         long dash, punch, safe, shield, trail, boost, noticedUntil, lastPickup = -100, inputLock;
         int chain;
+        int hitWave = -1;
         Component notice;
         boolean glowing;
         Site previousSite;
@@ -61,7 +66,9 @@ final class DubkiSession extends PartySurvivalSession {
         }
     }
 
-    private final DubkiNetwork net;
+    private DubkiNetwork net;
+    private DubkiArena building;
+    private CompletableFuture<Void> chunks;
     private final Map<UUID, Runner> runners = new LinkedHashMap<>();
     private final List<Gadget> deck = new ArrayList<>(List.of(Gadget.values()));
     private DubkiEffects effects;
@@ -70,32 +77,34 @@ final class DubkiSession extends PartySurvivalSession {
 
     DubkiSession(SessionServices services, PartyConfig config, PartyRoundContext context) {
         super(services, config, ID, context);
-        net = new DubkiNetwork(random, context.embedded());
     }
 
     @Override
     void buildArena() {
         world.setGameRule(GameRules.RANDOM_TICK_SPEED, 0);
-        DubkiArena.build(Scenery.in(world).at(0, DubkiArena.FLOOR, 0));
-        effects = new DubkiEffects(services.plugin(), world);
-        net.sizeFor(names.size());
+        net = new DubkiNetwork(random, names.size(), lastMatch);
+        building = new DubkiArena(DubkiArena.in(world), net.layout);
+        chunks = building.preload(world);
+        effects = new DubkiEffects(services.plugin(), world, net.layout);
         Collections.shuffle(deck, random);
     }
 
     @Override
     Location spawn(int index, int count) {
         var point = DubkiArena.spawn(index, count);
-        Site site =
-                OAKS.stream()
-                        .min(Comparator.comparingDouble(s -> point.distance2(s.center)))
+        Point goal =
+                net.layout.oaks.stream()
+                        .map(net.layout::center)
+                        .min(Comparator.comparingDouble(point::distance2))
                         .orElseThrow();
         var at = effects.at(point, .03);
-        return at.setDirection(effects.at(site.center, .03).subtract(at).toVector());
+        return at.setDirection(effects.at(goal, .03).subtract(at).toVector());
     }
 
     @Override
     Location viewpoint() {
-        return new Location(world, 10.5, DubkiArena.FLOOR + 16, 10.5, 135, 43);
+        double side = DubkiArena.CENTER + 10;
+        return new Location(world, side, DubkiArena.FLOOR + 16, side, 135, 43);
     }
 
     @Override
@@ -115,7 +124,7 @@ final class DubkiSession extends PartySurvivalSession {
 
     @Override
     boolean podiumAwards() {
-        return true;
+        return tick >= 12 || context.options().countdownSeconds() > 0;
     }
 
     @Override
@@ -134,9 +143,19 @@ final class DubkiSession extends PartySurvivalSession {
     }
 
     @Override
+    Component preparationStatus() {
+        return building == null ? null : tr("preparing");
+    }
+
+    @Override
     boolean prepareArena() {
-        // Let both the player and neighbouring chunks start tracking before revealing labels.
-        if (tick == 12) {
+        if (building != null) {
+            if (!chunks.isDone()) return false;
+            chunks.join();
+            // Give clients time to start tracking neighbouring chunks before revealing labels.
+            if (!building.buildSlice(2048) || tick < 12) return false;
+            building = null;
+            chunks = null;
             effects.setup();
             effects.refresh(net);
             effects.syncViewers(services.session().audiencePlayers());
@@ -157,7 +176,7 @@ final class DubkiSession extends PartySurvivalSession {
     }
 
     private boolean gadgets() {
-        return !context.embedded() && names.size() > 1;
+        return names.size() > 1;
     }
 
     private static ItemStack item(Player player, Material material, String key) {
@@ -193,7 +212,7 @@ final class DubkiSession extends PartySurvivalSession {
     }
 
     private static Point point(Location loc) {
-        return new Point(loc.getX() - .5, loc.getZ() - .5);
+        return new Point(loc.getX() - DubkiArena.CENTER, loc.getZ() - DubkiArena.CENTER);
     }
 
     @Override
@@ -225,23 +244,40 @@ final class DubkiSession extends PartySurvivalSession {
         if (elapsed % STEP != 0) return;
         Map<UUID, Point> positions = new LinkedHashMap<>();
         Map<UUID, Integer> previous = new HashMap<>();
+        Set<UUID> sneaking = new HashSet<>();
+        Set<UUID> sprinting = new HashSet<>();
         for (var player : players) {
             var id = player.getUniqueId();
             positions.put(id, point(player.getLocation()));
+            if (player.isSneaking()) sneaking.add(id);
+            if (player.isSprinting()) sprinting.add(id);
             previous.put(id, net.progress(id));
         }
         var preview = net.preview();
         var event = net.event();
         boolean finale = net.finale();
-        net.step(positions);
+        net.step(positions, sneaking, sprinting);
         var audience = services.session().audiencePlayers();
         if (elapsed % 20 == 0) effects.syncViewers(audience);
         effects.refresh(net);
         if (preview != net.preview() && net.preview() != null)
             PartySounds.play(audience, Sound.BLOCK_NOTE_BLOCK_BIT, .6f, .75f);
-        if (event != net.event() && net.event() != null) {
-            PartySounds.play(audience, Sound.BLOCK_BEACON_ACTIVATE, .45f, 1.9f);
-            say(DubkiHud.event(net.event(), net.target()));
+        if (event != net.event() && net.event() != null) effects.event(net, audience);
+        if (net.event() == Event.BASS) {
+            effects.bass(net, audience);
+            for (var player : players) dodge(player);
+        }
+        if (net.event() == Event.SLIPPERS) {
+            effects.slippers(net, audience);
+            for (var player : players) {
+                var at = player.getLocation();
+                var mark = net.slipperHit(point(at));
+                if (mark == null || runners.get(player.getUniqueId()).shield > elapsed()) continue;
+                var push = at.toVector().subtract(effects.at(mark, 0).toVector()).setY(0);
+                if (push.lengthSquared() < .01) push = forward(player).multiply(-1);
+                player.setVelocity(push.normalize().multiply(1.07).setY(.72));
+                player.playSound(player, Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, .65f, .7f);
+            }
         }
         if (!finale && net.finale()) {
             announceTitle(Component.empty(), tr("finale"), 1);
@@ -266,6 +302,23 @@ final class DubkiSession extends PartySurvivalSession {
             announceTitle(tr(score == COMPLETE ? "complete" : "deadline"), subtitle, 1);
             celebrate(0);
         }
+    }
+
+    private void dodge(Player player) {
+        var runner = runners.get(player.getUniqueId());
+        var loc = player.getLocation();
+        if (runner.hitWave == net.wave()
+                || runner.shield > elapsed()
+                || !net.hitsWave(point(loc), loc.getY() - DubkiArena.FLOOR - 1)) return;
+        runner.hitWave = net.wave();
+        var push =
+                loc.toVector()
+                        .subtract(effects.at(net.layout.center(Site.HUB), 0).toVector())
+                        .setY(0);
+        if (push.lengthSquared() > .01) push.normalize().multiply(.95);
+        player.setVelocity(push.setY(.38));
+        player.playSound(player, Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, .6f, .8f);
+        player.spawnParticle(Particle.NOTE, loc.add(0, 1, 0), 8, .25, .2, .25, 0);
     }
 
     private void celebrate(int frame) {
@@ -299,31 +352,44 @@ final class DubkiSession extends PartySurvivalSession {
         }
         runner.previousRate = speed;
         runner.previousSite = net.link(id);
-        if (net.bonus(id) > 0) {
-            if (!context.embedded() && runner.lastPickup < 0)
-                player.sendMessage(tr("roaming_tip").color(GOLD));
+        if (net.tookPaper(id)) {
+            player.playSound(player, Sound.ITEM_BOOK_PAGE_TURN, .85f, 1.2f);
+            DubkiEffects.pickup(player, 1);
+            notice(player, tr("paper").color(GOLD));
+        } else if (net.bonus(id) > 0) {
+            if (runner.lastPickup < 0) player.sendMessage(tr("roaming_tip").color(GOLD));
             runner.chain = elapsed() - runner.lastPickup <= 100 ? runner.chain + 1 : 1;
             runner.lastPickup = elapsed();
             DubkiEffects.pickup(player, runner.chain);
-            if (net.bonus(id) == ROAMING_BURST) {
+            boolean doublePay = net.event() == Event.STIPEND;
+            if (net.bonus(id) == (doublePay ? 2 : 1) * ROAMING_BURST) {
                 DubkiEffects.ring(player.getLocation().add(0, .2, 0), 1.4, 18, Color.ORANGE);
                 player.playSound(player, Sound.BLOCK_NOTE_BLOCK_BELL, .6f, 1.9f);
-                notice(player, tr("roaming").color(GOLD));
-            } else notice(player, tr("pick").color(AQUA));
+                notice(player, tr(doublePay ? "double_roaming" : "roaming").color(GOLD));
+            } else notice(player, tr(doublePay ? "double_pick" : "pick").color(AQUA));
         }
         if (net.progress(id) / 1250 > before / 1250) {
             player.playSound(
                     player, Sound.BLOCK_NOTE_BLOCK_CHIME, .7f, 1 + net.progress(id) / 5000f);
             DubkiEffects.ring(player.getLocation().add(0, .2, 0), 1.05, 15, Color.YELLOW);
         }
-        if (net.rate(id) > 0) effects.stream(player, net.link(id), net.time());
+        if (net.running(id))
+            world.spawnParticle(
+                    Particle.ELECTRIC_SPARK,
+                    player.getLocation().add(0, .16, 0),
+                    4,
+                    .12,
+                    .1,
+                    .12,
+                    .045);
+        else if (speed != 0) effects.stream(player, net.link(id), net.time(), speed);
         if (runner.shield > elapsed()) {
             DubkiEffects.ring(player.getLocation().add(0, .6, 0), .65, 7, Color.PURPLE);
         }
         var detail =
                 runner.noticedUntil > elapsed()
                         ? runner.notice
-                        : runner.shield > elapsed()
+                        : runner.shield > elapsed() && speed > 0
                                 ? tr("shielded", (runner.shield - elapsed() + 19) / 20)
                                         .color(LIGHT_PURPLE)
                                 : null;
@@ -332,9 +398,10 @@ final class DubkiSession extends PartySurvivalSession {
             var at = point(loc);
             var goal = net.guide(id);
             if (goal != null) {
+                var destination = net.layout.center(goal);
                 var arrow =
                         ParkourGuide.direction(
-                                loc.getYaw(), goal.center.x() - at.x(), goal.center.z() - at.z());
+                                loc.getYaw(), destination.x() - at.x(), destination.z() - at.z());
                 detail =
                         tr(
                                         net.link(id) == null || net.link(id) == Site.HUB
@@ -393,29 +460,17 @@ final class DubkiSession extends PartySurvivalSession {
                 runner != null && runner.dash > elapsed()
                         ? tr("timer", tr("dash"), (runner.dash - elapsed() + 19) / 20).color(GRAY)
                         : tr("dash_hint").color(GREEN));
-        if (context.embedded()) {
-            lines.add(tr("diamond_hint").color(AQUA));
-            lines.add(tr("red_hint").color(RED));
-        }
+        if (runner != null && runner.gadget != null)
+            lines.add(tr("new", tr("slot." + DubkiHud.key(runner.gadget))).color(LIGHT_PURPLE));
+        else lines.add(tr("diamond_hint").color(AQUA));
         lines.add(Component.empty());
-        if (!context.embedded())
-            for (var site : OAKS) {
-                var state = net.status(site);
-                Component label =
-                        state == Status.LIVE
-                                ? tr("load", net.load(site), net.capacity(site))
-                                : tr(DubkiHud.key(state));
-                lines.add(
-                        DubkiHud.name(site)
-                                .color(DubkiHud.color(net, site))
-                                .appendSpace()
-                                .append(label));
-            }
-        if (!context.embedded()) lines.add(Component.empty());
+        for (var site : net.layout.oaks) lines.add(DubkiHud.row(net, site));
+        lines.add(Component.empty());
         var top = net.result(standings.survivors());
+        int limit = lines.size() + 3;
         for (var group : top.places())
             for (var who : group) {
-                if (lines.size() >= (context.embedded() ? 8 : 11)) break;
+                if (lines.size() >= limit) break;
                 lines.add(
                         tr("place", top.place(who), names.get(who), net.progress(who) / 50)
                                 .color(id.equals(who) ? GOLD : WHITE));
@@ -444,8 +499,8 @@ final class DubkiSession extends PartySurvivalSession {
         var p = event.getPlayer();
         if (!active(p)
                 || !p.isSprinting()
-                || !DubkiArena.boost(point(event.getTo()))
-                || DubkiArena.boost(point(event.getFrom()))) return;
+                || !net.layout.boost(point(event.getTo()))
+                || net.layout.boost(point(event.getFrom()))) return;
         var runner = runners.get(p.getUniqueId());
         if (elapsed() < runner.boost) return;
         runner.boost = elapsed() + 18;
@@ -473,6 +528,12 @@ final class DubkiSession extends PartySurvivalSession {
         var at = target.getLocation().add(0, 1, 0);
         world.spawnParticle(Particle.CRIT, at, 12, .2, .15, .2, .13);
         world.playSound(at, Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, .65f, 1.35f);
+        if (net.copy(p.getUniqueId(), target.getUniqueId())) {
+            notice(p, tr("copied").color(AQUA));
+            notice(target, tr("stolen").color(RED));
+            DubkiEffects.cable(target.getEyeLocation(), p.getEyeLocation(), Color.YELLOW);
+            world.playSound(at, Sound.ITEM_BOOK_PAGE_TURN, 1, 1.5f);
+        }
     }
 
     private boolean blocked(Player p, Player target) {
@@ -526,7 +587,7 @@ final class DubkiSession extends PartySurvivalSession {
                 notice(p, tr(site == null || net.speed(site) <= 0 ? "aim_oak" : "busy").color(RED));
                 return false;
             }
-            var at = effects.at(site.center, 1);
+            var at = effects.at(net.layout.center(site), 1);
             DubkiEffects.cable(p.getEyeLocation(), at, Color.RED);
             world.playSound(at, Sound.BLOCK_BEACON_DEACTIVATE, .65f, 1.5f);
             return true;
@@ -561,9 +622,9 @@ final class DubkiSession extends PartySurvivalSession {
         var facing = forward(p);
         Site best = null;
         double alignment = .84;
-        for (var site : OAKS) {
+        for (var site : net.layout.oaks) {
             var delta =
-                    effects.at(site.center, 0)
+                    effects.at(net.layout.center(site), 0)
                             .toVector()
                             .subtract(p.getLocation().toVector())
                             .setY(0);
@@ -585,6 +646,10 @@ final class DubkiSession extends PartySurvivalSession {
 
     @Override
     void cleanup() {
+        if (net != null && names.size() > 1 && !services.isTest()) {
+            var seen = net.playedEvents();
+            if (!seen.isEmpty()) lastMatch = seen;
+        }
         clearHost();
         for (var player : alivePlayers()) player.setCooldown(Material.FEATHER, 0);
         if (effects != null) effects.close();

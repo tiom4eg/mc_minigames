@@ -34,27 +34,38 @@ final class DubkiEffects {
         Component last;
         Material rim;
         ItemDisplay packet;
+        int bars = -1;
     }
 
     private final Plugin plugin;
     private final World world;
+    private final DubkiLayout layout;
+    private final Scenery court;
+    private final Map<Point, ItemDisplay> sheets = new HashMap<>();
+    private final List<ItemDisplay> slippers = new ArrayList<>();
     private final Map<UUID, String> viewers = new HashMap<>();
     private final EnumMap<Site, Pad> pads = new EnumMap<>(Site.class);
 
-    DubkiEffects(Plugin plugin, World world) {
+    DubkiEffects(Plugin plugin, World world, DubkiLayout layout) {
         this.plugin = plugin;
         this.world = world;
+        this.layout = layout;
+        court = DubkiArena.in(world);
     }
 
     Location at(Point point, double height) {
-        return new Location(world, point.x() + .5, DubkiArena.FLOOR + 1 + height, point.z() + .5);
+        return new Location(
+                world,
+                point.x() + DubkiArena.CENTER,
+                DubkiArena.FLOOR + 1 + height,
+                point.z() + DubkiArena.CENTER);
     }
 
     void setup() {
-        for (Site site : PADS) {
+        for (Site site : layout.pads) {
             var pad = new Pad();
             pads.put(site, pad);
-            var center = site.center;
+            var center = layout.center(site);
             var labelAt = at(new Point(center.x() * 1.18, center.z() * 1.18), 2.65);
             for (var locale : LOCALES) {
                 var label =
@@ -93,11 +104,26 @@ final class DubkiEffects {
     }
 
     void refresh(DubkiNetwork net) {
+        papers(net);
         for (var entry : pads.entrySet()) {
             var site = entry.getKey();
             var pad = entry.getValue();
-            var center = at(site.center, .1);
+            var center = at(layout.center(site), .1);
             boolean hub = site == Site.HUB;
+            int bars = net.signal(site);
+            if (!hub && bars != pad.bars) {
+                DubkiArena.signal(court, layout, site, bars);
+                if (bars == 4 && pad.bars >= 0)
+                    world.spawnParticle(
+                            Particle.ELECTRIC_SPARK,
+                            center.clone().add(0, 4.5, 0),
+                            22,
+                            .7,
+                            .25,
+                            .7,
+                            .12);
+                pad.bars = bars;
+            }
             boolean warning =
                     net.preview() != null
                             && (net.preview() == Event.BLACKOUT || site == net.target());
@@ -114,7 +140,7 @@ final class DubkiEffects {
                     };
             if (warning && net.time() % 4 < 2) rim = Material.OCHRE_FROGLIGHT;
             if (rim != pad.rim) {
-                DubkiArena.rim(Scenery.in(world).at(0, DubkiArena.FLOOR, 0), site, rim);
+                DubkiArena.rim(court, layout, site, rim);
                 if (pad.rim != null)
                     ring(
                             center,
@@ -145,20 +171,11 @@ final class DubkiEffects {
                 var pos = at(packet, .82 + .12 * Math.sin(net.time() * .58));
                 pos.setYaw(net.time() * 26f);
                 if (pad.packet == null) {
-                    pad.packet =
-                            world.spawn(
-                                    pos,
-                                    ItemDisplay.class,
-                                    d -> {
-                                        d.setItemStack(new ItemStack(Material.DIAMOND));
-                                        d.setBrightness(BRIGHT);
-                                        d.setGlowing(true);
-                                        d.setGlowColorOverride(Color.AQUA);
-                                        d.setTeleportDuration(STEP);
-                                        d.setPersistent(false);
-                                    });
+                    pad.packet = display(pos, Material.DIAMOND, Color.AQUA);
                     world.spawnParticle(Particle.END_ROD, pos, 5, .12, .2, .12, .025);
                 } else pad.packet.teleport(pos);
+                if (net.event() == Event.STIPEND)
+                    world.spawnParticle(Particle.WAX_ON, pos, 4, .18, .3, .18, .03);
                 world.spawnParticle(Particle.ELECTRIC_SPARK, pos, 1, .18, .22, .18, .01);
             }
             if (hub && net.event() == Event.PREMIUM && net.time() % 2 == 0)
@@ -168,21 +185,159 @@ final class DubkiEffects {
         }
     }
 
+    private ItemDisplay display(Location at, Material material, Color color) {
+        return world.spawn(
+                at,
+                ItemDisplay.class,
+                d -> {
+                    d.setItemStack(new ItemStack(material));
+                    d.setBrightness(BRIGHT);
+                    d.setGlowing(true);
+                    d.setGlowColorOverride(color);
+                    d.setTeleportDuration(STEP);
+                    d.setPersistent(false);
+                });
+    }
+
+    private void papers(DubkiNetwork net) {
+        var visible = net.papers();
+        sheets.entrySet()
+                .removeIf(
+                        entry -> {
+                            if (visible.contains(entry.getKey())) return false;
+                            entry.getValue().remove();
+                            return true;
+                        });
+        for (var point : visible) {
+            var pos = at(point, 1 + .18 * Math.sin(net.time() * .75));
+            pos.setYaw(net.time() * 22f);
+            var item = sheets.get(point);
+            if (item == null) {
+                sheets.put(point, display(pos, Material.PAPER, Color.YELLOW));
+                world.spawnParticle(Particle.CLOUD, pos, 9, .18, .16, .18, .08);
+            } else item.teleport(pos);
+            world.spawnParticle(Particle.END_ROD, pos, 2, .13, .22, .13, .012);
+        }
+    }
+
+    void event(DubkiNetwork net, Collection<Player> audience) {
+        Sound cue =
+                switch (net.event()) {
+                    case PREMIUM -> Sound.ENTITY_VILLAGER_YES;
+                    case PHONE -> Sound.BLOCK_BEACON_ACTIVATE;
+                    case BAN -> Sound.ENTITY_GENERIC_EAT;
+                    case TORRENT -> Sound.ENTITY_CAT_AMBIENT;
+                    case BLACKOUT -> Sound.BLOCK_REDSTONE_TORCH_BURNOUT;
+                    case REVERSE -> Sound.ENTITY_PLAYER_BURP;
+                    case STIPEND -> Sound.ENTITY_PLAYER_LEVELUP;
+                    case GROUP -> Sound.BLOCK_NOTE_BLOCK_BELL;
+                    case GYM -> Sound.ENTITY_GOAT_LONG_JUMP;
+                    case SLIPPERS -> Sound.ENTITY_WITCH_AMBIENT;
+                    case LIBRARY -> Sound.ENTITY_FOX_SLEEP;
+                    case PAPERS, COPY -> Sound.ITEM_BOOK_PAGE_TURN;
+                    case BASS -> Sound.BLOCK_NOTE_BLOCK_BASEDRUM;
+                };
+        PartySounds.play(audience, cue, .7f, 1.15f);
+        switch (net.event()) {
+            case BAN ->
+                    world.spawnParticle(
+                            Particle.BLOCK,
+                            at(layout.center(net.target()), 1.2),
+                            50,
+                            1,
+                            .7,
+                            1,
+                            .3,
+                            Material.OAK_LOG.createBlockData());
+            case TORRENT ->
+                    world.spawnParticle(
+                            Particle.HEART,
+                            at(layout.center(net.target()), 1.7),
+                            12,
+                            1,
+                            .4,
+                            1,
+                            .05);
+            case BLACKOUT -> {
+                for (var site : layout.oaks)
+                    world.spawnParticle(
+                            Particle.LARGE_SMOKE, at(layout.center(site), .6), 22, 1, .3, 1, .08);
+            }
+            case PREMIUM ->
+                    world.spawnParticle(
+                            Particle.TOTEM_OF_UNDYING,
+                            at(layout.center(Site.HUB), .9),
+                            44,
+                            .6,
+                            .4,
+                            .6,
+                            .25);
+            default -> {}
+        }
+    }
+
+    void slippers(DubkiNetwork net, Collection<Player> audience) {
+        int age = net.volleyAge();
+        if (age > SLIPPER_DELAY) return;
+        if (age == 0) PartySounds.play(audience, Sound.ITEM_ARMOR_EQUIP_LEATHER, .8f, .8f);
+        if (age == SLIPPER_DELAY) {
+            PartySounds.play(audience, Sound.ENTITY_GENERIC_SMALL_FALL, .85f, .75f);
+            slippers.forEach(Entity::remove);
+            slippers.clear();
+            for (Point mark : net.marks())
+                world.spawnParticle(Particle.CLOUD, at(mark, .2), 12, .7, .15, .7, .035);
+            return;
+        }
+
+        double fall = (double) age / (SLIPPER_DELAY - 1);
+        int i = 0;
+        for (Point mark : net.marks()) {
+            var pos = at(mark, .3 + 6 * (1 - fall * fall));
+            if (age == 0) {
+                var item = display(pos, Material.LEATHER_BOOTS, Color.ORANGE);
+                item.setBillboard(Display.Billboard.CENTER);
+                slippers.add(item);
+            } else slippers.get(i).teleport(pos);
+            ring(at(mark, .13), SLIPPER_RADIUS, 16, fall < .5 ? Color.ORANGE : Color.RED);
+            i++;
+        }
+    }
+
+    void bass(DubkiNetwork net, Collection<Player> audience) {
+        double radius = net.waveRadius();
+        var center = at(layout.center(Site.HUB), .21);
+        if (radius == 0) {
+            world.spawnParticle(Particle.NOTE, center.clone().add(0, 1, 0), 6, .75, .25, .75, 0);
+            return;
+        }
+        if (radius == 1.25) {
+            PartySounds.play(audience, Sound.BLOCK_NOTE_BLOCK_BASS, 1, .55f);
+            PartySounds.play(audience, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, .7f, .65f);
+        }
+        ring(
+                center,
+                radius,
+                Math.clamp((int) (radius * 7), 16, 96),
+                net.wave() == 0 ? Color.FUCHSIA : Color.AQUA);
+    }
+
     void path(Player player, Site goal) {
         var start = player.getLocation();
         start.setY(DubkiArena.FLOOR + 1.15);
-        var step = at(goal.center, .15).subtract(start).toVector().normalize();
+        var step = at(layout.center(goal), .15).subtract(start).toVector().normalize();
         var dust = new Particle.DustOptions(Color.LIME, 1.1f);
         for (int i = 0; i < 4; i++)
             player.spawnParticle(Particle.DUST, start.add(step), 1, 0, 0, 0, 0, dust);
     }
 
-    void stream(Player player, Site site, int time) {
+    void stream(Player player, Site site, int time, int speed) {
         if (site == Site.PHONE || site == null) return;
-        var from = at(site.center, .25);
+        var from = at(layout.center(site), .25);
         var delta = player.getLocation().add(0, .8, 0).subtract(from).toVector();
         if (delta.lengthSquared() < 1) return;
-        var pos = from.add(delta.multiply((time % 4 + 1) / 5.0));
+        int cycle = Math.clamp(60 / Math.abs(speed), 2, 7);
+        double fraction = (time % cycle + 1.0) / (cycle + 1);
+        var pos = from.add(delta.multiply(speed < 0 ? 1 - fraction : fraction));
         player.spawnParticle(
                 Particle.DUST,
                 pos,
@@ -191,7 +346,7 @@ final class DubkiEffects {
                 .03,
                 .04,
                 0,
-                new Particle.DustOptions(Color.AQUA, .85f));
+                new Particle.DustOptions(speed < 0 ? Color.RED : Color.AQUA, .85f));
     }
 
     static void ring(Location at, double radius, int count, Color color) {
@@ -247,6 +402,10 @@ final class DubkiEffects {
     }
 
     void close() {
+        slippers.forEach(Entity::remove);
+        slippers.clear();
+        sheets.values().forEach(Entity::remove);
+        sheets.clear();
         for (var pad : pads.values()) {
             pad.labels.values().forEach(Entity::remove);
             if (pad.packet != null) pad.packet.remove();

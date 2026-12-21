@@ -41,13 +41,40 @@ Set `partyGames.modes` to comma-separated eligible mode IDs and `partyGames.roun
 
 ### Dubki VPN
 
-**In the tournament and presets**, stand in a green ring to download. The number above the oak shows how many people are connected. Sharing slows everyone down. Yellow means the last slot is taken. One more arrival turns the ring red and stops downloads. Follow the arrow and green sparks to an open ring. Right-click to dash every four seconds, punch to push rivals away and sprint over gold pads to accelerate. Walk through a diamond for an instant 2.5%.
+Stand in an oak's ring to download your term paper. First to 100% wins. If the 90 seconds run out, the most data wins. Equal downloads share a place. Speeds double in the final 12 seconds.
 
-Watch for a fast one-person connection in the center, a temporary shutdown at one oak, or a glowing player sharing a mobile hotspot. Stay within four blocks of the hotspot for faster downloads. The host earns more with every guest. Tournament progress never goes backwards.
+Party Games, saved tournaments and the standalone queue `/play party dubki_vpn` share the same rules. The queue accepts 2–16 players. Practice with `/party test dubki_vpn` skips opponent gadgets and events that require other players.
 
-**Standalone** `/play party dubki_vpn` supports 2–16 players. Pick up your next diamond at a different oak within six seconds for 4%. Right-click the one-use gadget in slot 2, which changes every 12 seconds. The cable pulls a rival and Change IP swaps places with one. Both reach 12 blocks. AdBlock protects against pushes, pulls and swaps for five seconds. Aim DDoS at an oak to shut it down for 2.6 seconds. Events also include a torrent that halves speed, a two-second blackout and a red reverse connection that drains progress. Use `/party test dubki_vpn` for solo practice without opponent gadgets.
+| Players at round start | Layout | Fast routes |
+| --- | --- | --- |
+| 1–3 | Two opposite oaks | Gold pads on either side of the center |
+| 4–5 | Three oaks in a triangle | One gold pad on each side |
+| 6–16 | Four oaks around the plaza | Four diagonal gold pads |
 
-Both versions finish at 100% or after 90 seconds. The last 12 seconds double transfer speeds. Players rank by downloaded data, with shared places for equal amounts. The courtyard is generated for each round. The previous 20-round default pool picks up this round automatically. For a custom pool, add `dubki_vpn` to `partyGames.modes` in `games/party.yml`. Saved sequences retain their chosen rounds.
+The layout stays fixed during a round. The brightest Wi-Fi sign and the most filled bars indicate the fastest current connection. The number above each ring gives its speed in percent per second. Green means room to join. Yellow warns of a full or slowed connection. Red means switch oaks. Follow the arrow and green sparks. Sharing normally slows the connection. Exceeding its capacity stalls everyone in the ring. When a disruption leaves a single oak on the small court, that oak has room for everyone.
+
+Right-click the feather to dash every four seconds, punch to push and sprint over gold to accelerate. Collect a diamond for 2.5%. Reach the next diamond at another oak within six seconds to get 4% instead. A one-use gadget arrives in slot 2 every 12 seconds. Right-click to use it. The cable pulls a rival and Change IP swaps places with one. Both reach 12 blocks. AdBlock protects against pushes, pulls, swaps, bass waves and flying slippers for five seconds. Aim DDoS at an oak to jam it for 2.6 seconds.
+
+A full multiplayer round draws six distinct events from fourteen. Each set of three starts with a bonus and a challenge in either order, followed by a disruption. The boss bar warns you two seconds in advance. The next match skips events that actually started in the previous match, even when switching between the standalone queue and a tournament. This history lasts until the server restarts. Practice leaves it untouched.
+
+| Event | What to do |
+| --- | --- |
+| Dean's Wi-Fi | Take the single fast slot in the center. |
+| Mobile hotspot | Stay within four blocks of the glowing player. The host earns more with every guest. |
+| Group project | Gather under one oak. More players make it faster and everyone fits. |
+| Student grant | Collect double-value diamonds, including roaming bonuses. |
+| Gym class | Sprint anywhere in the courtyard to download at 2.7% per second. |
+| Printer | Catch loose pages worth 5% on gold pads. A second batch appears after four seconds. |
+| Library | Sneak in a ring for double download speed. |
+| Bass | Jump over two expanding waves from the center or get knocked away. |
+| Flying slippers | Step out of the warning circles within 1.6 seconds. Watch for the second volley. |
+| Copy homework | Punch a rival to steal 2% at most once every two seconds. |
+| Beaver | Move off the oak with a severed cable for six seconds. |
+| Cat torrent | The affected oak runs at half speed. |
+| Kettle | The whole network loses power for two seconds. |
+| Reverse | Leave the affected oak before it drains your progress. |
+
+The previous 20-round default pool picks up this round automatically. For a custom pool, add `dubki_vpn` to `partyGames.modes` in `games/party.yml`. Saved sequences retain their chosen rounds.
 
 ## Gartic Phone
 

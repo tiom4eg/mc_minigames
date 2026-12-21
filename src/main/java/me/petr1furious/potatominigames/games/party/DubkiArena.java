@@ -5,29 +5,78 @@ import static me.petr1furious.potatominigames.games.party.DubkiNetwork.*;
 import static org.bukkit.Material.*;
 
 import org.bukkit.Material;
+import org.bukkit.World;
 
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
-/** The four paths through the quad and four faster tangents all have clear, flat approaches. */
+/** Central courtyard with a sprint lane between each pair of neighbouring oaks. */
 final class DubkiArena {
     static final int FLOOR = 80;
+    // Keep the entire start in one chunk. Only this chunk is needed for the initial teleports.
+    private static final int ORIGIN = 8;
+    static final double CENTER = ORIGIN + .5;
     private static final List<Material> STRIPES =
             List.of(CYAN_CONCRETE, BLUE_CONCRETE, ORANGE_CONCRETE, MAGENTA_CONCRETE);
     private static final List<Material> LIGHTS =
             List.of(VERDANT_FROGLIGHT, SEA_LANTERN, SHROOMLIGHT, PEARLESCENT_FROGLIGHT);
 
-    private DubkiArena() {}
+    private record ChunkPos(int x, int z) {}
+
+    private record Cell(int x, int y, int z) {
+        ChunkPos chunk() {
+            return new ChunkPos((x + ORIGIN) >> 4, (z + ORIGIN) >> 4);
+        }
+    }
+
+    private final Scenery court;
+    private final Map<Cell, Material> tiles = new LinkedHashMap<>();
+    private final Iterator<Map.Entry<Cell, Material>> pending;
+
+    static Scenery in(World world) {
+        return Scenery.in(world).at(ORIGIN, FLOOR, ORIGIN);
+    }
+
+    DubkiArena(Scenery court, DubkiLayout layout) {
+        this.court = court;
+        build(
+                (x, y, z, tile) -> {
+                    if (y == 0 && Math.abs(x) <= 4 && Math.abs(z) <= 4) court.put(x, y, z, tile);
+                    else tiles.put(new Cell(x, y, z), tile);
+                },
+                layout);
+        pending = tiles.entrySet().iterator();
+    }
+
+    CompletableFuture<Void> preload(World world) {
+        var loads =
+                tiles.keySet().stream()
+                        .map(Cell::chunk)
+                        .distinct()
+                        .map(chunk -> world.getChunkAtAsync(chunk.x(), chunk.z(), true))
+                        .toArray(CompletableFuture[]::new);
+        return CompletableFuture.allOf(loads).orTimeout(45, TimeUnit.SECONDS);
+    }
+
+    boolean buildSlice(int budget) {
+        for (int i = 0; i < budget && pending.hasNext(); i++) {
+            var entry = pending.next();
+            var at = entry.getKey();
+            court.put(at.x(), at.y(), at.z(), entry.getValue());
+        }
+        return !pending.hasNext();
+    }
 
     static Point spawn(int index, int count) {
         double angle = 2 * Math.PI * index / count + Math.PI / 4;
         return new Point(3.25 * Math.cos(angle), 3.25 * Math.sin(angle));
     }
 
-    static boolean boost(Point at) {
-        return Math.abs(Math.abs(at.x()) - 6) < 1.5 && Math.abs(Math.abs(at.z()) - 6) < 1.5;
-    }
-
-    static void build(Scenery court) {
+    static void build(Scenery court, DubkiLayout layout) {
         for (int x = -18; x <= 18; x++)
             for (int z = -18; z <= 18; z++) court.put(x, 0, z, tile(Math.abs(x), Math.abs(z)));
         for (int side = 0; side < 4; side++) {
@@ -35,45 +84,64 @@ final class DubkiArena {
             var stripe = STRIPES.get(side);
             dorm(facing, side, stripe);
             corner(facing);
-            oak(facing.at(0, 0, -16), side, stripe);
-            // Shielded data cables give each radial lane a recognizable color.
+            if (!layout.oaks.contains(Site.values()[side])) stands(facing);
+        }
+        for (Site site : layout.oaks) {
+            int side = site.ordinal();
+            var center = layout.center(site);
+            int x = (int) center.x(), z = (int) center.z();
+            var stripe = STRIPES.get(side);
+            oak(court.at(x, 0, z).turn(side).at(0, 0, -6), side, stripe);
+            // Two coloured cables lead out of the plaza, including the two diagonal runs.
             for (int sign : List.of(-1, 1)) {
-                facing.line(sign * 2, 0, -4, sign * 2, 0, -7, stripe);
-                facing.line(sign * 2, 0, -7, sign * 3, 0, -8, stripe);
+                int dx = (int) Math.round(2 * sign * z / Math.hypot(x, z));
+                int dz = (int) Math.round(-2 * sign * x / Math.hypot(x, z));
+                court.line(dx, 0, dz, x + dx, 0, z + dz, stripe);
+            }
+            signal(court, layout, site, 0);
+        }
+        for (Point boost : layout.boosts) {
+            var pad = court.at((int) boost.x(), 0, (int) boost.z());
+            pad.box(-1, 0, -1, 1, 0, 1, GOLD_BLOCK);
+            pad.line(-1, 0, 0, 1, 0, 0, HONEYCOMB_BLOCK);
+            pad.line(0, 0, -1, 0, 0, 1, HONEYCOMB_BLOCK);
+            for (int sign : List.of(-1, 1)) {
+                pad.put(sign * 2, 0, 0, OCHRE_FROGLIGHT);
+                pad.put(0, 0, sign * 2, OCHRE_FROGLIGHT);
             }
         }
-        for (Site site : PADS) {
+        for (Site site : layout.pads) {
             boolean hub = site == Site.HUB;
-            var pad = court.at((int) site.center.x(), 0, (int) site.center.z());
+            var center = layout.center(site);
+            var pad = court.at((int) center.x(), 0, (int) center.z());
             int radius = hub ? 3 : 4;
             for (int x = -radius; x <= radius; x++)
                 for (int z = -radius; z <= radius; z++) {
                     int d = x * x + z * z;
-                    if (!site.covers(new Point(x + site.center.x(), z + site.center.z()))) continue;
+                    if (!layout.covers(site, new Point(x + center.x(), z + center.z()))) continue;
                     Material block = hub ? WAXED_CUT_COPPER : SMOOTH_QUARTZ;
                     if (d == 0 || (!hub && d == 5 && Math.abs(x) == 1)) block = SEA_LANTERN;
                     else if (d == 1 || d == 8) block = hub ? GOLD_BLOCK : LIGHT_BLUE_TERRACOTTA;
                     pad.put(x, 0, z, block);
                 }
-            rim(court, site, hub ? WAXED_EXPOSED_CUT_COPPER : LIME_CONCRETE);
+            rim(court, layout, site, hub ? WAXED_EXPOSED_CUT_COPPER : LIME_CONCRETE);
         }
     }
 
-    static void rim(Scenery court, Site site, Material color) {
+    static void rim(Scenery court, DubkiLayout layout, Site site, Material color) {
         boolean hub = site == Site.HUB;
+        var center = layout.center(site);
         int r = hub ? 3 : 4;
         for (int x = -r; x <= r; x++)
             for (int z = -r; z <= r; z++) {
                 int d = x * x + z * z;
                 if (d >= (hub ? 5 : 12) && d <= (hub ? 9 : 18))
-                    court.put(x + (int) site.center.x(), 0, z + (int) site.center.z(), color);
+                    court.put(x + (int) center.x(), 0, z + (int) center.z(), color);
             }
     }
 
     private static Material tile(int x, int z) {
         int lane = Math.min(x, z), far = Math.max(x, z);
-        if (lane >= 5 && far <= 7) return lane == 6 || far == 6 ? HONEYCOMB_BLOCK : GOLD_BLOCK;
-        if ((lane == 4 && far == 6) || (lane == 6 && far == 8)) return OCHRE_FROGLIGHT;
         if (lane == 0 && far % 3 == 0) return SEA_LANTERN;
         if (lane == 1 && far < 8) return POLISHED_DEEPSLATE;
         if (far == 18) return POLISHED_BLACKSTONE_BRICKS;
@@ -101,17 +169,35 @@ final class DubkiArena {
         }
         tree.at(0, 11, 0).shell(4, 3, 4, side % 2 == 0 ? FLOWERING_AZALEA_LEAVES : OAK_LEAVES);
         tree.at(0, 9, 3).shell(4, 2, 2, OAK_LEAVES);
-        // A bright three-band Wi-Fi symbol set into the foliage, facing the plaza.
-        tree.line(-2, 10, 5, 2, 10, 5, SEA_LANTERN);
-        for (int s : List.of(-1, 1)) {
-            tree.put(3 * s, 9, 5, SEA_LANTERN);
-            tree.put(2 * s, 7, 5, SEA_LANTERN);
-        }
-        tree.line(-1, 8, 5, 1, 8, 5, SEA_LANTERN);
-        tree.put(0, 6, 5, OCHRE_FROGLIGHT);
         tree.box(0, 1, 1, 0, 3, 1, CHISELED_COPPER);
         tree.put(0, 2, 1, LIME_STAINED_GLASS);
         tree.put(0, 2, 0, SEA_LANTERN);
+    }
+
+    /** The dot and three arches mirror the signal meter on the scoreboard. */
+    static void signal(Scenery court, DubkiLayout layout, Site site, int bars) {
+        Point center = layout.center(site);
+        var sign = court.at((int) center.x(), 0, (int) center.z()).turn(site.ordinal());
+        sign.put(0, 5, 0, bars > 0 ? SEA_LANTERN : RED_CONCRETE);
+        for (int i = 1; i <= 3; i++) {
+            Material light = bars > i ? SEA_LANTERN : POLISHED_BLACKSTONE;
+            sign.line(-i, 5 + 2 * i, 0, i, 5 + 2 * i, 0, light);
+            for (int side : List.of(-1, 1)) sign.put(side * (i + 1), 4 + 2 * i, 0, light);
+        }
+    }
+
+    private static void stands(Scenery side) {
+        // Keep unused ends recognisably different from a disabled server.
+        side.box(-8, 1, -17, 8, 1, -12, MOSS_BLOCK);
+        for (int row = 0; row < 3; row++) {
+            int z = -13 - 2 * row;
+            side.box(-6, 1, z, 6, row + 1, z, SMOOTH_STONE);
+            side.line(-6, row + 2, z, 6, row + 2, z, SPRUCE_SLAB);
+        }
+        for (int x : List.of(-7, 7)) {
+            side.line(x, 2, -17, x, 2, -12, AZALEA_LEAVES);
+            side.put(x, 2, -12, OCHRE_FROGLIGHT);
+        }
     }
 
     private static void corner(Scenery side) {

@@ -27,8 +27,7 @@ final class DubkiHud {
     static NamedTextColor color(DubkiNetwork net, Site site) {
         return switch (net.status(site)) {
             case SLOW -> YELLOW;
-            case CLOSED -> RED;
-            case REVERSE, JAM, FULL -> RED;
+            case CLOSED, REVERSE, JAM, FULL -> RED;
             case LIVE ->
                     net.load(site) == net.capacity(site)
                             ? YELLOW
@@ -40,22 +39,43 @@ final class DubkiHud {
         return tr("site." + key(site));
     }
 
+    private static Component signal(DubkiNetwork net, Site site) {
+        String bars = "▂▄▆█";
+        int n = net.signal(site);
+        return Component.text(bars.substring(0, n), n == 4 ? AQUA : WHITE)
+                .append(Component.text(bars.substring(n), DARK_GRAY));
+    }
+
+    private static Component load(DubkiNetwork net, Site site) {
+        return tr("load", net.load(site), net.capacity(site)).color(color(net, site));
+    }
+
+    static Component row(DubkiNetwork net, Site site) {
+        var label =
+                net.speed(site) > 0 || net.status(site) == Status.FULL
+                        ? load(net, site)
+                        : tr(key(net.status(site))).color(RED);
+        return signal(net, site)
+                .appendSpace()
+                .append(name(site).color(color(net, site)))
+                .appendSpace()
+                .append(label);
+    }
+
     static Component label(DubkiNetwork net, Site site) {
-        var color = color(net, site);
         int rate = net.speed(site);
         var detail =
-                rate <= 0
-                        ? tr(key(net.status(site)))
-                        : net.load(site) >= net.capacity(site) ? tr("occupied") : rate(rate);
-        var load = tr("load", net.load(site), net.capacity(site));
-        return name(site)
-                .color(WHITE)
-                .decorate(TextDecoration.BOLD)
+                rate > 0
+                        ? rate(rate).color(net.signal(site) == 4 ? AQUA : WHITE)
+                        : tr(key(net.status(site))).color(RED);
+        return Component.empty()
+                .append(name(site).color(WHITE).decorate(TextDecoration.BOLD))
+                .appendSpace()
+                .append(load(net, site))
                 .append(Component.newline())
-                .append(
-                        tr("signal", load, detail)
-                                .color(color)
-                                .decoration(TextDecoration.BOLD, false));
+                .append(signal(net, site))
+                .appendSpace()
+                .append(detail);
     }
 
     static Component event(Event event, Site target) {
@@ -75,9 +95,7 @@ final class DubkiHud {
     }
 
     private static Component rate(int tenths) {
-        return tr(
-                "speed",
-                (tenths < 0 ? "−" : "") + Math.abs(tenths) / 10 + "." + Math.abs(tenths) % 10);
+        return tr("speed", tenths / 10, tenths % 10);
     }
 
     static Component action(DubkiNetwork net, UUID id, Component notice) {
@@ -90,10 +108,13 @@ final class DubkiHud {
                         .append(Component.text("▌".repeat(10 - lit), DARK_GRAY));
         Component detail = notice;
         if (detail == null) {
-            if (site == null) detail = tr("find").color(YELLOW);
+            if (net.running(id)) detail = tr("running", rate(net.rate(id))).color(AQUA);
+            else if (site == null) detail = tr("find").color(YELLOW);
             else if (id.equals(net.host()))
                 detail = tr("host", rate(net.rate(id))).color(LIGHT_PURPLE);
             else if (net.rate(id) <= 0) detail = tr(key(net.status(site))).color(color);
+            else if (net.event() == Event.LIBRARY && net.rate(id) > net.speed(site))
+                detail = tr("quiet", rate(net.rate(id))).color(AQUA);
             else
                 detail =
                         tr("downloading", rate(net.rate(id)))
