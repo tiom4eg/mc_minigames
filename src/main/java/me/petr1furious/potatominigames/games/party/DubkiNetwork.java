@@ -16,6 +16,33 @@ final class DubkiNetwork {
     static final double SLIPPER_RADIUS = 2.2;
 
     record Point(double x, double z) {
+        static final Point ORIGIN = new Point(0, 0);
+
+        Point plus(Point other) {
+            return new Point(x + other.x, z + other.z);
+        }
+
+        Point minus(Point other) {
+            return new Point(x - other.x, z - other.z);
+        }
+
+        Point times(double factor) {
+            return new Point(x * factor, z * factor);
+        }
+
+        Point unit() {
+            double length = Math.hypot(x, z);
+            return length < 1e-6 ? new Point(0, 1) : times(1 / length);
+        }
+
+        Point left() {
+            return new Point(z, -x);
+        }
+
+        Point mix(Point to, double fraction) {
+            return plus(to.minus(this).times(fraction));
+        }
+
         double distance2(Point other) {
             double dx = x - other.x, dz = z - other.z;
             return dx * dx + dz * dz;
@@ -54,7 +81,15 @@ final class DubkiNetwork {
         BAN(6),
         TORRENT(8),
         BLACKOUT(2),
-        REVERSE(6);
+        REVERSE(6),
+        GOOSE(8),
+        CLOUD(8),
+        CAPTCHA(8),
+        DEAN(8),
+        CABLE(8),
+        BIN(8),
+        AD(8),
+        RKN(10);
         final int duration;
 
         Event(int seconds) {
@@ -64,23 +99,35 @@ final class DubkiNetwork {
         static List<Event> draw(Random random, boolean solo, Set<Event> recent) {
             var bonuses = new ArrayList<>(List.of(PREMIUM, STIPEND, GYM));
             var challenges = new ArrayList<>(List.of(PAPERS, LIBRARY, BASS, SLIPPERS));
-            var failures = new ArrayList<>(List.of(BAN, TORRENT, BLACKOUT, REVERSE));
+            var prizes = new ArrayList<>(List.of(GOOSE, CLOUD, CAPTCHA));
+            var hazards = new ArrayList<>(List.of(DEAN, BIN));
+            var failures = new ArrayList<>(List.of(BAN, TORRENT, BLACKOUT, REVERSE, AD));
             if (!solo) {
                 bonuses.add(PHONE);
                 bonuses.add(GROUP);
                 challenges.add(COPY);
+                hazards.add(CABLE);
             }
-            for (var pool : List.of(bonuses, challenges, failures)) {
+            for (var pool : List.of(bonuses, challenges, prizes, hazards, failures)) {
                 if (!solo) pool.removeAll(recent);
                 Collections.shuffle(pool, random);
             }
             var deck = new ArrayList<Event>();
-            // Each third event is a disruption. The first two invite different ways to score.
+            // Pair a physical event with a simpler rule in each half. Keep the chases apart.
+            boolean prizeFirst = random.nextBoolean();
+            boolean raid = (solo || !recent.contains(RKN)) && random.nextInt(5) < 2;
             for (int i = 0; i < 2; i++) {
+                boolean prize = (i == 0) == prizeFirst;
+                Event bonus = (prize ? prizes : bonuses).getFirst();
+                Event challenge = (prize ? challenges : hazards).getFirst();
                 boolean bonusFirst = random.nextBoolean();
-                deck.add((bonusFirst ? bonuses : challenges).get(i));
-                deck.add((bonusFirst ? challenges : bonuses).get(i));
-                deck.add(failures.get(i));
+                deck.add(bonusFirst ? bonus : challenge);
+                deck.add(bonusFirst ? challenge : bonus);
+                // The van needs a full ten seconds before the next warning, so it never
+                // occupies the slot immediately before double speed.
+                Event failure = raid && i == 0 ? RKN : failures.get(i);
+                if (bonus == GOOSE && failure == AD) failure = failures.get(2);
+                deck.add(failure);
             }
             return List.copyOf(deck);
         }
@@ -113,6 +160,7 @@ final class DubkiNetwork {
     private final List<Point> marks = new ArrayList<>();
     private final Random random;
     final DubkiLayout layout;
+    final DubkiStunts stunts = new DubkiStunts();
     private final List<Event> deck;
     private final EnumSet<Event> played = EnumSet.noneOf(Event.class);
     private int time,
@@ -121,6 +169,7 @@ final class DubkiNetwork {
             bandwidth,
             nextEvent = 10 * SECOND,
             eventIndex,
+            started,
             expires;
     private Event preview, event;
     private Site target, jammed;
@@ -169,9 +218,20 @@ final class DubkiNetwork {
     }
 
     void step(Map<UUID, Point> players, Set<UUID> sneaking, Set<UUID> sprinting) {
+        step(players, sneaking, sprinting, Map.of());
+    }
+
+    void step(
+            Map<UUID, Point> players,
+            Set<UUID> sneaking,
+            Set<UUID> sprinting,
+            Map<UUID, Double> heights) {
         if (done) return;
         time++;
         advanceEvents(players);
+        stunts.step(this, players, sneaking, heights, random);
+        if (event == Event.AD && stunts.actor() == null)
+            expires = Math.min(expires, time + SECOND + 1);
         this.sneaking = event == Event.LIBRARY ? Set.copyOf(sneaking) : Set.of();
         movement(players, sprinting);
         // Take a complete occupancy snapshot before paying anyone, including the last arrival.
@@ -191,7 +251,8 @@ final class DubkiNetwork {
         for (Site site : layout.oaks) updatePacket(site, players);
         updatePapers(players);
         for (UUID id : players.keySet()) {
-            int score = Math.clamp(progress(id) + rate(id) + bonus(id), 0, COMPLETE);
+            int score =
+                    Math.clamp(progress(id) + rate(id) + bonus(id) + stunts.award(id), 0, COMPLETE);
             progress.put(id, score);
             if (score == COMPLETE) done = true;
         }
@@ -225,10 +286,11 @@ final class DubkiNetwork {
         preview = null;
         eventIndex++;
         nextEvent += 12 * SECOND;
-        expires = time + event.duration;
+        started = time;
+        expires = started + event.duration;
         tune();
-        // Only the kettle may take the entire network down. A gadget must leave an exit.
-        if (lastOakStanding()) jammed = null;
+        // A jam must not take out the only escape route.
+        if (event == Event.RKN || lastOakStanding()) jammed = null;
         if (event == Event.PHONE && players.size() >= 2) {
             int lowest = players.keySet().stream().mapToInt(this::progress).min().orElseThrow();
             var tied =
@@ -266,23 +328,21 @@ final class DubkiNetwork {
     }
 
     private UUID nearest(Point point, Map<UUID, Point> players) {
-        double best = 1.25 * 1.25;
         UUID winner = null;
-        for (var entry : players.entrySet()) {
-            UUID id = entry.getKey();
-            // A hotspot changes the download route, but the diamond remains on the ground.
-            double distance = point.distance2(entry.getValue());
-            if (distance > best) continue;
-            // Exact overlaps are possible on a no-collision server. Break them by score, then ID.
-            if (distance == best
-                    && winner != null
-                    && (progress(id) > progress(winner)
-                            || (progress(id) == progress(winner) && id.compareTo(winner) > 0)))
-                continue;
-            winner = id;
-            best = distance;
+        for (var id : players.keySet()) {
+            // A hotspot changes the route, but the diamond remains on the ground.
+            if (point.distance2(players.get(id)) <= 1.25 * 1.25
+                    && closer(players, point, id, winner)) winner = id;
         }
         return winner;
+    }
+
+    // Exact overlaps are possible on a no-collision server. Break them by score, then ID.
+    boolean closer(Map<UUID, Point> players, Point at, UUID id, UUID other) {
+        if (other == null) return true;
+        int diff = Double.compare(at.distance2(players.get(id)), at.distance2(players.get(other)));
+        if (diff == 0) diff = Integer.compare(progress(id), progress(other));
+        return diff < 0 || diff == 0 && id.compareTo(other) < 0;
     }
 
     private void updatePapers(Map<UUID, Point> players) {
@@ -321,8 +381,8 @@ final class DubkiNetwork {
         return true;
     }
 
-    private int eventAge() {
-        return event == null ? 0 : time + event.duration - expires;
+    int eventAge() {
+        return event == null ? 0 : time - started;
     }
 
     private void movement(Map<UUID, Point> players, Set<UUID> sprinting) {
@@ -389,6 +449,7 @@ final class DubkiNetwork {
         if (done
                 || site == null
                 || !layout.oaks.contains(site)
+                || event == Event.RKN
                 || lastOakStanding()
                 || speed(site) <= 0
                 || time - jamStart < 8 * SECOND) return false;
@@ -400,6 +461,8 @@ final class DubkiNetwork {
     Status status(Site site) {
         if ((site != Site.PHONE && !layout.pads.contains(site))
                 || event == Event.BLACKOUT
+                || (event == Event.AD && stunts.actor() != null)
+                || site == stunts.closed()
                 || (event == Event.BAN && site == target)
                 || (site == Site.HUB && event != Event.PREMIUM)) return Status.CLOSED;
         if (site == jammed) return Status.JAM;
@@ -504,7 +567,9 @@ final class DubkiNetwork {
         if (site == Site.HUB) return 1;
         if (!layout.oaks.contains(site)) return 0;
         // Both duelists can use the surviving oak if a disruption knocks the other one out.
-        if (event == Event.GROUP) return rosterSize;
+        if (event == Event.GROUP || event == Event.CABLE) return rosterSize;
+        if (event == Event.RKN)
+            return Math.max(capacity, Math.ceilDiv(rosterSize, layout.oaks.size() - 1));
         if (layout.oaks.size() == 2 && (lastOakStanding() || jammed != null)) return rosterSize;
         return capacity;
     }

@@ -57,6 +57,27 @@ enum DubkiLayout {
         return centers.get(site);
     }
 
+    private Point outside(Site oak, double distance) {
+        return center(oak)
+                .plus(
+                        switch (oak) {
+                            case NL -> new Point(0, -distance);
+                            case FI -> new Point(distance, 0);
+                            case KZ -> new Point(0, distance);
+                            case FREE -> new Point(-distance, 0);
+                            default -> throw new IllegalArgumentException();
+                        });
+    }
+
+    Point trunk(Site oak) {
+        return outside(oak, 6);
+    }
+
+    Point gate(Site oak) {
+        var trunk = trunk(oak);
+        return outside(oak, 6 + 19 - Math.max(Math.abs(trunk.x()), Math.abs(trunk.z())));
+    }
+
     Point pickup(Site site, int index) {
         var center = center(site);
         double angle = index * Math.PI / 2;

@@ -53,9 +53,9 @@ Party Games, saved tournaments and the standalone queue `/play party dubki_vpn` 
 
 The layout stays fixed during a round. The brightest Wi-Fi sign and the most filled bars indicate the fastest current connection. The number above each ring gives its speed in percent per second. Green means room to join. Yellow warns of a full or slowed connection. Red means switch oaks. Follow the arrow and green sparks. Sharing normally slows the connection. Exceeding its capacity stalls everyone in the ring. When a disruption leaves a single oak on the small court, that oak has room for everyone.
 
-Right-click the feather to dash every four seconds, punch to push and sprint over gold to accelerate. Collect a diamond for 2.5%. Reach the next diamond at another oak within six seconds to get 4% instead. A one-use gadget arrives in slot 2 every 12 seconds. Right-click to use it. The cable pulls a rival and Change IP swaps places with one. Both reach 12 blocks. AdBlock protects against pushes, pulls, swaps, bass waves and flying slippers for five seconds. Aim DDoS at an oak to jam it for 2.6 seconds.
+Right-click the feather to dash every four seconds, punch to push and sprint over gold to accelerate. Collect a diamond for 2.5%. Reach the next diamond at another oak within six seconds to get 4% instead. A one-use gadget arrives in slot 2 every 12 seconds. Right-click to use it. The cable pulls a rival and Change IP swaps places with one. Both reach 12 blocks. AdBlock protects against rival actions and event knockback for five seconds. Aim DDoS at an oak to jam it for 2.6 seconds.
 
-A full multiplayer round draws six distinct events from fourteen. Each set of three starts with a bonus and a challenge in either order, followed by a disruption. The boss bar warns you two seconds in advance. The next match skips events that actually started in the previous match, even when switching between the standalone queue and a tournament. This history lasts until the server restarts. Practice leaves it untouched.
+A full round draws six distinct events from 22. The boss bar gives two seconds of warning. Each half pairs a bonus with a challenge in either order, then a disruption. One of the opening two in each half features a chase, cloud launch, oak test, scooter, tether or trash can. The goose and the ad never share the same half. The next multiplayer match skips events that actually started in the previous match, even across the standalone queue and tournaments. This history lasts until the server restarts. Practice leaves it untouched.
 
 | Event | What to do |
 | --- | --- |
@@ -73,6 +73,16 @@ A full multiplayer round draws six distinct events from fourteen. Each set of th
 | Cat torrent | The affected oak runs at half speed. |
 | Kettle | The whole network loses power for two seconds. |
 | Reverse | Leave the affected oak before it drains your progress. |
+| Goose | Catch the goose, then dodge your classmates. Punch the carrier to take it after a short grace period. Whoever holds it at the bell gets 7%. |
+| Cloud upload | Step onto gold to launch through an emerald worth 5%. Each cloud refills after three seconds. Leave the pad to launch again. |
+| Oak CAPTCHA | Sneak and stand still on the court for two seconds to earn 5%. Halfway through, jump for another 5% even if you missed the first test. |
+| Dean on a scooter | The dean lines up three charges at the current leader. Step aside once the lane appears. Anyone in its path can take the hit. |
+| Family plan | Share an oak with your partner. A cable stretched over eight blocks pulls both ends together. Odd groups have one trio. |
+| Recycle bin | Sneak to resist the suction or dive in to recover 3% once. The bin spits you back out. |
+| Ad break | Click or run into the red X to restore Wi-Fi for everyone and collect 7%. Watch its feet. The ad times out after eight seconds. |
+| RKN van | Clear the red lane. The van breaks one oak at a time, turns and makes another pass. DDoS pauses and the oaks regrow. |
+
+The van has a 40% chance to visit at 34 seconds when eligible. It skips the next multiplayer match after an appearance. The turn is signalled before the second pass. All props use vanilla displays, and the van only removes generated tree blocks inside the courtyard.
 
 The previous 20-round default pool picks up this round automatically. For a custom pool, add `dubki_vpn` to `partyGames.modes` in `games/party.yml`. Saved sequences retain their chosen rounds.
 

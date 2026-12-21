@@ -91,7 +91,7 @@ final class DubkiArena {
             var center = layout.center(site);
             int x = (int) center.x(), z = (int) center.z();
             var stripe = STRIPES.get(side);
-            oak(court.at(x, 0, z).turn(side).at(0, 0, -6), side, stripe);
+            tree(court, layout, site);
             // Two coloured cables lead out of the plaza, including the two diagonal runs.
             for (int sign : List.of(-1, 1)) {
                 int dx = (int) Math.round(2 * sign * z / Math.hypot(x, z));
@@ -151,6 +151,12 @@ final class DubkiArena {
             return lane == far ? SMOOTH_STONE : POLISHED_ANDESITE;
         if (lane == far || (lane == 3 && far <= 7)) return WAXED_OXIDIZED_CUT_COPPER;
         return (x + 2 * z) % 4 == 0 ? STONE_BRICKS : ANDESITE;
+    }
+
+    static void tree(Scenery court, DubkiLayout layout, Site site) {
+        int side = site.ordinal();
+        var trunk = layout.trunk(site);
+        oak(court.at((int) trunk.x(), 0, (int) trunk.z()).turn(side), side, STRIPES.get(side));
     }
 
     private static void oak(Scenery tree, int side, Material stripe) {

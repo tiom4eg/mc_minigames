@@ -89,8 +89,25 @@ final class DubkiHud {
     static Component banner(DubkiNetwork net) {
         if (net.preview() != null)
             return tr("soon", net.eventSeconds(), event(net.preview(), net.target()));
-        if (net.event() != null)
-            return tr("timer", event(net.event(), net.target()), net.eventSeconds());
+        if (net.event() != null) {
+            var task = event(net.event(), net.target());
+            if (net.event() == Event.CAPTCHA && net.eventAge() >= DubkiStunts.JUMP)
+                task = tr("captcha.jump");
+            if (net.event() == Event.GOOSE && net.stunts.carrier() != null) task = tr("goose.held");
+            if (net.event() == Event.AD) {
+                if (net.stunts.actor() == null) return tr("ad.done");
+                if (net.stunts.dodge() >= 0) task = tr("ad.fled");
+            }
+            if (net.event() == Event.RKN) {
+                if (net.eventAge() >= DubkiTraffic.CRASH) return tr("raid.done");
+                if (net.eventAge() >= DubkiTraffic.TURN && net.eventAge() < DubkiTraffic.RETURN)
+                    task = tr("raid.turn");
+            }
+            int seconds = net.eventSeconds();
+            if (net.event() == Event.CAPTCHA && net.eventAge() < DubkiStunts.JUMP)
+                seconds -= DubkiStunts.JUMP / SECOND;
+            return tr("timer", task, seconds);
+        }
         return tr("timer", tr(net.finale() ? "finale" : "file"), net.remaining());
     }
 

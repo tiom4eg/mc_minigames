@@ -15,7 +15,7 @@ final class DubkiEventCheck {
     static void run() {
         var seen = EnumSet.noneOf(Event.class);
         var openings = EnumSet.noneOf(Event.class);
-        for (int seed = 0; seed < 60; seed++) {
+        for (int seed = 0; seed < 180; seed++) {
             int size = 1 + seed % 6;
             var n = new DubkiNetwork(random(seed), size);
             var drawn = EnumSet.noneOf(Event.class);
@@ -29,7 +29,8 @@ final class DubkiEventCheck {
                     check(next == n.event() && drawn.add(next), "Announced event starts once");
                     if (size == 1)
                         check(
-                                !Set.of(Event.PHONE, Event.COPY, Event.GROUP).contains(next),
+                                !Set.of(Event.PHONE, Event.COPY, Event.GROUP, Event.CABLE)
+                                        .contains(next),
                                 "Solo events work alone");
                     if (drawn.size() == 1) openings.add(next);
                     seen.add(next);
@@ -38,10 +39,10 @@ final class DubkiEventCheck {
             check(drawn.size() == 6, "Six different events in a full round");
         }
         check(
-                seen.size() >= 14
+                seen.size() == 22
                         && seen.equals(EnumSet.allOf(Event.class))
-                        && openings.size() == 10,
-                "Ten openings and fourteen playable events");
+                        && openings.size() >= 16,
+                "Every bonus and challenge can open and all 22 events can play");
         for (var locale : List.of(Locale.ENGLISH, Locale.forLanguageTag("ru")))
             for (var event : Event.values()) {
                 var text = DubkiHud.tr("soon", 2, DubkiHud.event(event, Site.FREE));
@@ -55,6 +56,7 @@ final class DubkiEventCheck {
         action();
         movement();
         rematches();
+        DubkiStuntCheck.run();
     }
 
     private static void rematches() {

@@ -26,8 +26,7 @@ import java.util.*;
 /** Shared holograms per language. Only the connecting client sees its stream of data. */
 final class DubkiEffects {
     private static final Display.Brightness BRIGHT = new Display.Brightness(15, 15);
-    private static final List<Locale> LOCALES =
-            List.of(Locale.ENGLISH, Locale.forLanguageTag("ru"));
+    static final List<Locale> LOCALES = List.of(Locale.ENGLISH, Locale.forLanguageTag("ru"));
 
     private static final class Pad {
         final Map<String, TextDisplay> labels = new HashMap<>();
@@ -185,7 +184,7 @@ final class DubkiEffects {
         }
     }
 
-    private ItemDisplay display(Location at, Material material, Color color) {
+    ItemDisplay display(Location at, Material material, Color color) {
         return world.spawn(
                 at,
                 ItemDisplay.class,
@@ -236,6 +235,14 @@ final class DubkiEffects {
                     case LIBRARY -> Sound.ENTITY_FOX_SLEEP;
                     case PAPERS, COPY -> Sound.ITEM_BOOK_PAGE_TURN;
                     case BASS -> Sound.BLOCK_NOTE_BLOCK_BASEDRUM;
+                    case CLOUD -> Sound.ENTITY_FIREWORK_ROCKET_LAUNCH;
+                    case RKN -> Sound.ENTITY_RAVAGER_ROAR;
+                    case BIN -> Sound.BLOCK_CHEST_OPEN;
+                    case AD -> Sound.BLOCK_NOTE_BLOCK_BIT;
+                    case GOOSE -> Sound.ENTITY_CHICKEN_AMBIENT;
+                    case CABLE -> Sound.ENTITY_FISHING_BOBBER_THROW;
+                    case DEAN -> Sound.ENTITY_VILLAGER_NO;
+                    case CAPTCHA -> Sound.BLOCK_GRASS_PLACE;
                 };
         PartySounds.play(audience, cue, .7f, 1.15f);
         switch (net.event()) {
