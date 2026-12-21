@@ -75,6 +75,7 @@ public final class PartyGame implements PresetGame {
                     "chicken_shooter",
                     "less_is_better",
                     "wait_for_it",
+                    DubkiSession.ID,
                     "party_games");
 
     private final PartyConfig config;
@@ -308,6 +309,7 @@ public final class PartyGame implements PresetGame {
             case "chicken_shooter" -> Material.CHICKEN_SPAWN_EGG;
             case "less_is_better" -> Material.RED_DYE;
             case "wait_for_it" -> Material.CRAFTING_TABLE;
+            case DubkiSession.ID -> Material.OAK_SAPLING;
             case FurryQuestSession.ID -> Material.SWEET_BERRIES;
             default -> icon();
         };
@@ -353,7 +355,7 @@ public final class PartyGame implements PresetGame {
         if (preset != null)
             return new PartyGamesSession(
                     services, config, PartyGamesState.savedRounds(preset.settings()));
-        if (PartyGamesState.QUICK_MODES.contains(mode))
+        if (PartyGamesState.QUICK_MODES.contains(mode) || DubkiSession.ID.equals(mode))
             return PartyRoundFactory.create(
                     mode, services, config, PartyRoundContext.standalone(services));
         if (mode.equals("pvp_select")) return new DuelSession(services, config, false, true, true);

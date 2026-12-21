@@ -1,0 +1,592 @@
+package me.petr1furious.potatominigames.games.party;
+
+import static me.petr1furious.potatominigames.games.party.DubkiHud.tr;
+import static me.petr1furious.potatominigames.games.party.DubkiNetwork.*;
+
+import static net.kyori.adventure.text.format.NamedTextColor.*;
+
+import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
+
+import me.petr1furious.potatominigames.core.game.SessionServices;
+import me.petr1furious.potatominigames.i18n.I18n;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
+
+import org.bukkit.Color;
+import org.bukkit.GameRules;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.entity.Player;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.util.Vector;
+
+import java.util.*;
+
+final class DubkiSession extends PartySurvivalSession {
+    static final String ID = "dubki_vpn";
+    private static final int DASH_TICKS = 80;
+    private static final int KIT_TICKS = 240;
+
+    private enum Gadget {
+        CABLE(Material.LEAD),
+        SWAP(Material.ENDER_EYE),
+        BLOCK(Material.AMETHYST_SHARD),
+        DDOS(Material.REDSTONE);
+        final Material material;
+
+        Gadget(Material material) {
+            this.material = material;
+        }
+    }
+
+    private static final class Runner {
+        final int offset;
+        Gadget gadget;
+        long dash, punch, safe, shield, trail, boost, noticedUntil, lastPickup = -100, inputLock;
+        int chain;
+        Component notice;
+        boolean glowing;
+        Site previousSite;
+        int previousRate;
+
+        Runner(int offset) {
+            this.offset = offset;
+        }
+    }
+
+    private final DubkiNetwork net;
+    private final Map<UUID, Runner> runners = new LinkedHashMap<>();
+    private final List<Gadget> deck = new ArrayList<>(List.of(Gadget.values()));
+    private DubkiEffects effects;
+    private Player mobile;
+    private long celebration;
+
+    DubkiSession(SessionServices services, PartyConfig config, PartyRoundContext context) {
+        super(services, config, ID, context);
+        net = new DubkiNetwork(random, context.embedded());
+    }
+
+    @Override
+    void buildArena() {
+        world.setGameRule(GameRules.RANDOM_TICK_SPEED, 0);
+        DubkiArena.build(Scenery.in(world).at(0, DubkiArena.FLOOR, 0));
+        effects = new DubkiEffects(services.plugin(), world);
+        net.sizeFor(names.size());
+        Collections.shuffle(deck, random);
+    }
+
+    @Override
+    Location spawn(int index, int count) {
+        var point = DubkiArena.spawn(index, count);
+        Site site =
+                OAKS.stream()
+                        .min(Comparator.comparingDouble(s -> point.distance2(s.center)))
+                        .orElseThrow();
+        var at = effects.at(point, .03);
+        return at.setDirection(effects.at(site.center, .03).subtract(at).toVector());
+    }
+
+    @Override
+    Location viewpoint() {
+        return new Location(world, 10.5, DubkiArena.FLOOR + 16, 10.5, 135, 43);
+    }
+
+    @Override
+    double outHeight() {
+        return DubkiArena.FLOOR - 2;
+    }
+
+    @Override
+    long arenaTime() {
+        return 12600;
+    }
+
+    @Override
+    int durationSeconds() {
+        return LIMIT / SECOND;
+    }
+
+    @Override
+    boolean podiumAwards() {
+        return true;
+    }
+
+    @Override
+    boolean survivalAutoFinish() {
+        return false;
+    }
+
+    @Override
+    Component instructions() {
+        return tr("rules");
+    }
+
+    @Override
+    Component status() {
+        return DubkiHud.banner(net);
+    }
+
+    @Override
+    boolean prepareArena() {
+        // Let both the player and neighbouring chunks start tracking before revealing labels.
+        if (tick == 12) {
+            effects.setup();
+            effects.refresh(net);
+            effects.syncViewers(services.session().audiencePlayers());
+        }
+        if (tick % 10 == 1)
+            for (Player p : alivePlayers()) p.sendActionBar(instructions().color(GREEN));
+        return true;
+    }
+
+    @Override
+    void preparePlayer(Player player) {
+        var runner = new Runner(runners.size());
+        runners.put(player.getUniqueId(), runner);
+        runner.glowing = player.isGlowing();
+        player.getInventory().setHeldItemSlot(0);
+        player.getInventory().setItem(0, item(player, Material.FEATHER, "dash"));
+        if (gadgets()) give(player, runner, 0);
+    }
+
+    private boolean gadgets() {
+        return !context.embedded() && names.size() > 1;
+    }
+
+    private static ItemStack item(Player player, Material material, String key) {
+        var item = new ItemStack(material);
+        item.editMeta(
+                meta -> {
+                    meta.itemName(I18n.render(tr(key).color(AQUA), player));
+                    meta.lore(
+                            List.of(
+                                    I18n.render(
+                                            tr("use." + key)
+                                                    .color(GRAY)
+                                                    .decoration(TextDecoration.ITALIC, false),
+                                            player)));
+                });
+        return item;
+    }
+
+    private void give(Player player, Runner runner, int cycle) {
+        runner.gadget = deck.get((runner.offset + cycle) % deck.size());
+        String key = DubkiHud.key(runner.gadget);
+        player.getInventory().setItem(1, item(player, runner.gadget.material, key));
+        if (cycle > 0) {
+            notice(player, tr("new", tr(key)).color(LIGHT_PURPLE));
+            player.playSound(player, Sound.ITEM_ARMOR_EQUIP_LEATHER, .45f, 1.5f);
+        }
+    }
+
+    @Override
+    void beginPlay() {
+        say(tr(gadgets() ? "tip" : "controls"));
+        effects.syncViewers(services.session().audiencePlayers());
+    }
+
+    private static Point point(Location loc) {
+        return new Point(loc.getX() - .5, loc.getZ() - .5);
+    }
+
+    @Override
+    void playTick(long elapsed) {
+        if (celebration > 0) {
+            celebrate((int) (elapsed - celebration));
+            return;
+        }
+        if (elapsed == 0 || elapsed % 2 != 0) return;
+        var players = alivePlayers().stream().filter(p -> world.equals(p.getWorld())).toList();
+        if (players.isEmpty() || (names.size() > 1 && standings.survivors().size() == 1)) {
+            finish(standings.survivors());
+            return;
+        }
+        for (var player : players) {
+            var runner = runners.get(player.getUniqueId());
+            if (runner.trail > elapsed)
+                world.spawnParticle(
+                        Particle.ELECTRIC_SPARK,
+                        player.getLocation().add(0, .4, 0),
+                        4,
+                        .16,
+                        .1,
+                        .16,
+                        .035);
+            if (elapsed % KIT_TICKS == 0 && gadgets())
+                give(player, runner, (int) (elapsed / KIT_TICKS));
+        }
+        if (elapsed % STEP != 0) return;
+        Map<UUID, Point> positions = new LinkedHashMap<>();
+        Map<UUID, Integer> previous = new HashMap<>();
+        for (var player : players) {
+            var id = player.getUniqueId();
+            positions.put(id, point(player.getLocation()));
+            previous.put(id, net.progress(id));
+        }
+        var preview = net.preview();
+        var event = net.event();
+        boolean finale = net.finale();
+        net.step(positions);
+        var audience = services.session().audiencePlayers();
+        if (elapsed % 20 == 0) effects.syncViewers(audience);
+        effects.refresh(net);
+        if (preview != net.preview() && net.preview() != null)
+            PartySounds.play(audience, Sound.BLOCK_NOTE_BLOCK_BIT, .6f, .75f);
+        if (event != net.event() && net.event() != null) {
+            PartySounds.play(audience, Sound.BLOCK_BEACON_ACTIVATE, .45f, 1.9f);
+            say(DubkiHud.event(net.event(), net.target()));
+        }
+        if (!finale && net.finale()) {
+            announceTitle(Component.empty(), tr("finale"), 1);
+            PartySounds.play(audience, Sound.BLOCK_NOTE_BLOCK_CHIME, .8f, 1.8f);
+        }
+        updateHost(players);
+        for (var player : players) feedback(player, previous.get(player.getUniqueId()));
+        PartySounds.countdown(players, remainingRoundTicks());
+        if (net.done()) {
+            celebration = elapsed;
+            standings.holdResults(true);
+            var result = roundResult();
+            var winners = result.places().isEmpty() ? List.<UUID>of() : result.places().getFirst();
+            int score = winners.isEmpty() ? 0 : net.progress(winners.getFirst());
+            var subtitle =
+                    winners.isEmpty()
+                            ? Component.empty()
+                            : tr(
+                                    "win",
+                                    String.join(", ", winners.stream().map(names::get).toList()),
+                                    score / 50);
+            announceTitle(tr(score == COMPLETE ? "complete" : "deadline"), subtitle, 1);
+            celebrate(0);
+        }
+    }
+
+    private void celebrate(int frame) {
+        if (frame >= 30) {
+            finish(List.of());
+            return;
+        }
+        if (frame > 16 || frame % 4 != 0) return;
+        var result = roundResult();
+        for (var player : alivePlayers())
+            if (result.place(player.getUniqueId()) == 1) DubkiEffects.celebrate(player, frame);
+    }
+
+    private void feedback(Player player, int before) {
+        UUID id = player.getUniqueId();
+        var runner = runners.get(id);
+        int speed = net.rate(id);
+        if (speed > 0 && (runner.previousRate <= 0 || net.link(id) != runner.previousSite)) {
+            player.playSound(player, Sound.BLOCK_NOTE_BLOCK_BIT, .55f, 1.6f);
+            player.spawnParticle(
+                    Particle.ELECTRIC_SPARK,
+                    player.getLocation().add(0, .5, 0),
+                    10,
+                    .25,
+                    .12,
+                    .25,
+                    .07);
+        } else if (speed <= 0 && runner.previousRate > 0 && net.link(id) != null) {
+            player.playSound(player, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, .62f, .7f);
+            runner.noticedUntil = 0;
+        }
+        runner.previousRate = speed;
+        runner.previousSite = net.link(id);
+        if (net.bonus(id) > 0) {
+            if (!context.embedded() && runner.lastPickup < 0)
+                player.sendMessage(tr("roaming_tip").color(GOLD));
+            runner.chain = elapsed() - runner.lastPickup <= 100 ? runner.chain + 1 : 1;
+            runner.lastPickup = elapsed();
+            DubkiEffects.pickup(player, runner.chain);
+            if (net.bonus(id) == ROAMING_BURST) {
+                DubkiEffects.ring(player.getLocation().add(0, .2, 0), 1.4, 18, Color.ORANGE);
+                player.playSound(player, Sound.BLOCK_NOTE_BLOCK_BELL, .6f, 1.9f);
+                notice(player, tr("roaming").color(GOLD));
+            } else notice(player, tr("pick").color(AQUA));
+        }
+        if (net.progress(id) / 1250 > before / 1250) {
+            player.playSound(
+                    player, Sound.BLOCK_NOTE_BLOCK_CHIME, .7f, 1 + net.progress(id) / 5000f);
+            DubkiEffects.ring(player.getLocation().add(0, .2, 0), 1.05, 15, Color.YELLOW);
+        }
+        if (net.rate(id) > 0) effects.stream(player, net.link(id), net.time());
+        if (runner.shield > elapsed()) {
+            DubkiEffects.ring(player.getLocation().add(0, .6, 0), .65, 7, Color.PURPLE);
+        }
+        var detail =
+                runner.noticedUntil > elapsed()
+                        ? runner.notice
+                        : runner.shield > elapsed()
+                                ? tr("shielded", (runner.shield - elapsed() + 19) / 20)
+                                        .color(LIGHT_PURPLE)
+                                : null;
+        if (detail == null && net.rate(id) <= 0) {
+            var loc = player.getLocation();
+            var at = point(loc);
+            var goal = net.guide(id);
+            if (goal != null) {
+                var arrow =
+                        ParkourGuide.direction(
+                                loc.getYaw(), goal.center.x() - at.x(), goal.center.z() - at.z());
+                detail =
+                        tr(
+                                        net.link(id) == null || net.link(id) == Site.HUB
+                                                ? "guide"
+                                                : "reroute",
+                                        Component.text(arrow, GREEN),
+                                        DubkiHud.name(goal).color(GREEN))
+                                .color(net.link(id) == null ? WHITE : RED);
+                effects.path(player, goal);
+            } else if (net.event() == Event.BLACKOUT) detail = tr("closed").color(RED);
+        }
+        player.sendActionBar(DubkiHud.action(net, id, detail));
+    }
+
+    private void updateHost(List<Player> players) {
+        if (mobile != null && !mobile.getUniqueId().equals(net.host())) clearHost();
+        if (net.host() == null) return;
+        if (mobile == null) {
+            mobile =
+                    players.stream()
+                            .filter(p -> net.host().equals(p.getUniqueId()))
+                            .findFirst()
+                            .orElseThrow();
+            mobile.setGlowing(true);
+            for (var player : players)
+                player.sendMessage(
+                        (player.equals(mobile) ? tr("host_tip") : tr("guest_tip", mobile.getName()))
+                                .color(LIGHT_PURPLE));
+        }
+        var at = mobile.getLocation();
+        DubkiEffects.ring(at.clone().add(0, .15, 0), 4, 24, Color.FUCHSIA);
+        world.spawnParticle(Particle.END_ROD, at.add(0, 2.4, 0), 5, .17, .2, .17, .04);
+    }
+
+    private void clearHost() {
+        if (mobile != null) mobile.setGlowing(runners.get(mobile.getUniqueId()).glowing);
+        mobile = null;
+    }
+
+    @Override
+    public PartyRoundResult roundResult() {
+        var eligible = context.eligible();
+        if (standings != null) eligible.retainAll(standings.survivors());
+        if (names.size() > 1 && eligible.size() == 1 && !net.done())
+            return new PartyRoundResult(List.of(List.copyOf(eligible)));
+        return net.result(eligible);
+    }
+
+    @Override
+    List<Component> sidebarLines(Player viewer, Component line) {
+        var id = viewer.getUniqueId();
+        var lines = new ArrayList<Component>();
+        lines.add(tr("board", tr("file"), net.progress(id) / 50).color(AQUA));
+        var runner = runners.get(id);
+        lines.add(
+                runner != null && runner.dash > elapsed()
+                        ? tr("timer", tr("dash"), (runner.dash - elapsed() + 19) / 20).color(GRAY)
+                        : tr("dash_hint").color(GREEN));
+        if (context.embedded()) {
+            lines.add(tr("diamond_hint").color(AQUA));
+            lines.add(tr("red_hint").color(RED));
+        }
+        lines.add(Component.empty());
+        if (!context.embedded())
+            for (var site : OAKS) {
+                var state = net.status(site);
+                Component label =
+                        state == Status.LIVE
+                                ? tr("load", net.load(site), net.capacity(site))
+                                : tr(DubkiHud.key(state));
+                lines.add(
+                        DubkiHud.name(site)
+                                .color(DubkiHud.color(net, site))
+                                .appendSpace()
+                                .append(label));
+            }
+        if (!context.embedded()) lines.add(Component.empty());
+        var top = net.result(standings.survivors());
+        for (var group : top.places())
+            for (var who : group) {
+                if (lines.size() >= (context.embedded() ? 8 : 11)) break;
+                lines.add(
+                        tr("place", top.place(who), names.get(who), net.progress(who) / 50)
+                                .color(id.equals(who) ? GOLD : WHITE));
+            }
+        return lines;
+    }
+
+    private void notice(Player player, Component message) {
+        Runner runner = runners.get(player.getUniqueId());
+        runner.notice = message;
+        runner.noticedUntil = elapsed() + 18;
+        player.sendActionBar(DubkiHud.action(net, player.getUniqueId(), message));
+    }
+
+    private boolean active(Player p) {
+        return playing() && !net.done() && alive(p) && world.equals(p.getWorld());
+    }
+
+    private static Vector forward(Player p) {
+        double yaw = Math.toRadians(p.getLocation().getYaw());
+        return new Vector(-Math.sin(yaw), 0, Math.cos(yaw));
+    }
+
+    @Override
+    protected void handleMove(PlayerMoveEvent event) {
+        var p = event.getPlayer();
+        if (!active(p)
+                || !p.isSprinting()
+                || !DubkiArena.boost(point(event.getTo()))
+                || DubkiArena.boost(point(event.getFrom()))) return;
+        var runner = runners.get(p.getUniqueId());
+        if (elapsed() < runner.boost) return;
+        runner.boost = elapsed() + 18;
+        runner.trail = elapsed() + 8;
+        DubkiEffects.dash(p, forward(p).multiply(.98).setY(.19));
+        notice(p, tr("launch").color(GOLD));
+    }
+
+    @Override
+    public void onPrePlayerAttackEntity(PrePlayerAttackEntityEvent event) {
+        event.setCancelled(true);
+        Player p = event.getPlayer();
+        if (!active(p)
+                || !(event.getAttacked() instanceof Player target)
+                || !active(target)
+                || !p.hasLineOfSight(target)
+                || p.getLocation().distanceSquared(target.getLocation()) > 12.25) return;
+        var attacker = runners.get(p.getUniqueId());
+        var victim = runners.get(target.getUniqueId());
+        if (attacker.punch > elapsed() || victim.safe > elapsed()) return;
+        attacker.punch = elapsed() + 14;
+        if (blocked(p, target)) return;
+        victim.safe = elapsed() + 16;
+        target.setVelocity(forward(p).multiply(.85).setY(.31));
+        var at = target.getLocation().add(0, 1, 0);
+        world.spawnParticle(Particle.CRIT, at, 12, .2, .15, .2, .13);
+        world.playSound(at, Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, .65f, 1.35f);
+    }
+
+    private boolean blocked(Player p, Player target) {
+        if (runners.get(target.getUniqueId()).shield <= elapsed()) return false;
+        world.playSound(target.getLocation(), Sound.ITEM_SHIELD_BLOCK, .75f, 1.25f);
+        notice(p, tr("blocked").color(LIGHT_PURPLE));
+        return true;
+    }
+
+    @Override
+    public void onPlayerInteract(PlayerInteractEvent event) {
+        event.setCancelled(true);
+        if (event.getHand() == EquipmentSlot.HAND && event.getAction().isRightClick())
+            use(event.getPlayer());
+    }
+
+    @Override
+    public void onPlayerInteractEntity(PlayerInteractEntityEvent event) {
+        event.setCancelled(true);
+        if (event.getHand() == EquipmentSlot.HAND) use(event.getPlayer());
+    }
+
+    private void use(Player p) {
+        if (!active(p)) return;
+        Runner runner = runners.get(p.getUniqueId());
+        int slot = p.getInventory().getHeldItemSlot();
+        if (elapsed() < runner.inputLock) return;
+        if ((slot == 0 || !gadgets()) && elapsed() >= runner.dash) {
+            runner.dash = elapsed() + DASH_TICKS;
+            runner.trail = elapsed() + 12;
+            p.setCooldown(Material.FEATHER, DASH_TICKS);
+            DubkiEffects.dash(p, forward(p).multiply(1.32).setY(.23));
+        } else if (slot == 1 && runner.gadget != null && activate(p, runner)) {
+            // Both interaction events may arrive for the same click after selecting slot one.
+            runner.inputLock = elapsed() + 3;
+            runner.gadget = null;
+            p.getInventory().setItem(1, null);
+            p.getInventory().setHeldItemSlot(0);
+        }
+    }
+
+    private boolean activate(Player p, Runner runner) {
+        if (runner.gadget == Gadget.BLOCK) {
+            runner.shield = elapsed() + 100;
+            world.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_RESONATE, .85f, 1.35f);
+            return true;
+        }
+        if (runner.gadget == Gadget.DDOS) {
+            Site site = aimOak(p);
+            if (site == null || !net.jam(site)) {
+                notice(p, tr(site == null || net.speed(site) <= 0 ? "aim_oak" : "busy").color(RED));
+                return false;
+            }
+            var at = effects.at(site.center, 1);
+            DubkiEffects.cable(p.getEyeLocation(), at, Color.RED);
+            world.playSound(at, Sound.BLOCK_BEACON_DEACTIVATE, .65f, 1.5f);
+            return true;
+        }
+        Player target = PartyTargeting.select(p, alivePlayers(), 12);
+        if (target == null || !active(target)) {
+            notice(p, tr("aim").color(YELLOW));
+            return false;
+        }
+        if (blocked(p, target)) return false;
+        var start = p.getLocation();
+        var end = target.getLocation();
+        boolean swap = runner.gadget == Gadget.SWAP;
+        DubkiEffects.cable(
+                p.getEyeLocation(), target.getEyeLocation(), swap ? Color.FUCHSIA : Color.AQUA);
+        if (swap) {
+            teleport(p, end.clone().setDirection(start.getDirection()));
+            teleport(target, start.clone().setDirection(end.getDirection()));
+            world.playSound(end, Sound.ENTITY_ENDERMAN_TELEPORT, .5f, 1.5f);
+        } else {
+            var pull = start.toVector().subtract(end.toVector()).setY(0);
+            if (pull.lengthSquared() < .01) return false;
+            double power = Math.clamp(pull.length() * .18, .65, 1.6);
+            target.setVelocity(pull.normalize().multiply(power).setY(.32));
+            world.playSound(start, Sound.ENTITY_FISHING_BOBBER_RETRIEVE, .8f, .85f);
+        }
+        notice(target, tr(swap ? "swapped" : "pulled", p.getName()).color(LIGHT_PURPLE));
+        return true;
+    }
+
+    private Site aimOak(Player p) {
+        var facing = forward(p);
+        Site best = null;
+        double alignment = .84;
+        for (var site : OAKS) {
+            var delta =
+                    effects.at(site.center, 0)
+                            .toVector()
+                            .subtract(p.getLocation().toVector())
+                            .setY(0);
+            if (delta.lengthSquared() < .01) continue;
+            double dot = facing.dot(delta.normalize());
+            if (dot > alignment) {
+                best = site;
+                alignment = dot;
+            }
+        }
+        return best;
+    }
+
+    @Override
+    void playerOut(Player player) {
+        if (player.equals(mobile)) clearHost();
+        player.setCooldown(Material.FEATHER, 0);
+    }
+
+    @Override
+    void cleanup() {
+        clearHost();
+        for (var player : alivePlayers()) player.setCooldown(Material.FEATHER, 0);
+        if (effects != null) effects.close();
+    }
+}

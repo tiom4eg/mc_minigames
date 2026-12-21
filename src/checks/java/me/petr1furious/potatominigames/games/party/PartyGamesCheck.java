@@ -9,6 +9,7 @@ import java.util.*;
 public final class PartyGamesCheck {
     public static void main(String[] args) {
         var game = new PartyGame((PartyConfig) null);
+        DubkiCheck.run();
         check(!game.ballots("party_games").isEmpty(), "Tournament length is selectable");
         check(game.ballots("pvp").isEmpty(), "Standalone games have no tournament length vote");
         check(
@@ -39,6 +40,10 @@ public final class PartyGamesCheck {
                 s.schedule().size() == PartyGamesState.MODES.size()
                         && new HashSet<>(s.schedule()).equals(new HashSet<>(PartyGamesState.MODES)),
                 "Every eligible game is scheduled exactly once");
+        check(
+                game.modes().contains("dubki_vpn") && game.maxPlayers("dubki_vpn") == 16,
+                "Dubki VPN has a standalone queue for up to 16 players");
+        check(s.schedule().contains("dubki_vpn"), "Dubki VPN in tournament draws");
         var newModes =
                 List.of(
                         "hot_potato",
@@ -47,10 +52,12 @@ public final class PartyGamesCheck {
                         "chicken_shooter",
                         "less_is_better",
                         "wait_for_it",
-                        "furry_quest");
+                        "furry_quest",
+                        "dubki_vpn");
         for (String mode : newModes) {
             check(
-                    game.modes().contains(mode) && game.maxPlayers(mode) == 12,
+                    game.modes().contains(mode)
+                            && game.maxPlayers(mode) == (mode.equals("dubki_vpn") ? 16 : 12),
                     "Quick round is available as a public queue: " + mode);
             var standalone = game.createSession(null, mode);
             check(
@@ -109,6 +116,21 @@ public final class PartyGamesCheck {
         check(
                 new HashSet<>(curated.schedule()).equals(Set.of("sumo", "jump_rope")),
                 "Customized pools keep their selected rounds");
+        var arcadePool = new ArrayList<>(previousDefault.subList(1, previousDefault.size()));
+        arcadePool.addAll(newModes.subList(0, 7));
+        check(
+                new PartyGamesState(List.of(a, b), arcadePool, new Random(3))
+                        .schedule()
+                        .contains("dubki_vpn"),
+                "Existing default Arcade config gets the new round");
+        check(
+                !new PartyGamesState(List.of(a, b), arcadePool.reversed(), new Random(3))
+                        .schedule()
+                        .contains("dubki_vpn"),
+                "A reordered Arcade pool remains custom");
+        check(
+                PartyGamesState.sequenced(List.of(a, b), arcadePool).schedule().equals(arcadePool),
+                "Explicit saved sequences stay unchanged");
         var reordered =
                 new PartyGamesState(List.of(a, b), previousDefault.reversed(), new Random(2));
         check(

@@ -88,6 +88,7 @@ queues:
     chicken_shooter: {enabled: true, minPlayers: 2, maxPlayers: 12}
     less_is_better: {enabled: true, minPlayers: 2, maxPlayers: 12}
     wait_for_it: {enabled: true, minPlayers: 2, maxPlayers: 12}
+    dubki_vpn: {enabled: true, minPlayers: 2, maxPlayers: 16}
     party_games: {enabled: true, minPlayers: 2, maxPlayers: 12}
 
   cs:

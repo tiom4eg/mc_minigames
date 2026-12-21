@@ -9,6 +9,7 @@ party.tag_and_timing
 party.drop_and_shoot
 party.less_is_better
 party.wait_for_it
+party.dubki
 duo.menu
 duo.cut
 duo.bridges

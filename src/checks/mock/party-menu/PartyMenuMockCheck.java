@@ -275,6 +275,7 @@ public final class PartyMenuMockCheck {
                     Map.of(
                             15, "drop_tower",
                             17, "wait_for_it",
+                            22, "dubki_vpn",
                             33, "hot_potato",
                             34, "jump_rope",
                             40, "less_is_better",

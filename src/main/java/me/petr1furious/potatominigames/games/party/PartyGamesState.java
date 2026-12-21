@@ -31,8 +31,10 @@ final class PartyGamesState {
                     "wait_for_it");
     private static final List<String> QUICK_GAMES_DEFAULT =
             Stream.concat(PREVIOUS_DEFAULT.stream(), QUICK_MODES.stream()).toList();
-    static final List<String> MODES =
+    private static final List<String> FURRY_QUEST_DEFAULT =
             Stream.concat(QUICK_GAMES_DEFAULT.stream(), Stream.of(FurryQuestSession.ID)).toList();
+    static final List<String> MODES =
+            Stream.concat(FURRY_QUEST_DEFAULT.stream(), Stream.of(DubkiSession.ID)).toList();
     // Saved sequences may repeat rounds, including old 21-round presets.
     static final int MAX_CUSTOM_ROUNDS = 21;
     private final List<String> schedule;
@@ -88,7 +90,9 @@ final class PartyGamesState {
                 || !MODES.containsAll(shuffled)
                 || new HashSet<>(shuffled).size() != shuffled.size())
             throw I18n.exception("party.rounds.party_games.error.modes");
-        if (shuffled.equals(PREVIOUS_DEFAULT) || shuffled.equals(QUICK_GAMES_DEFAULT)) {
+        if (shuffled.equals(PREVIOUS_DEFAULT)
+                || shuffled.equals(QUICK_GAMES_DEFAULT)
+                || shuffled.equals(FURRY_QUEST_DEFAULT)) {
             shuffled.clear();
             shuffled.addAll(MODES);
         }

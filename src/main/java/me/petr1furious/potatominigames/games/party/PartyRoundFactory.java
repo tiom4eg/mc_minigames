@@ -29,6 +29,7 @@ final class PartyRoundFactory {
             case "chicken_shooter" -> new ChickenShooterSession(services, config, context);
             case "less_is_better" -> new LessIsBetterSession(services, config, context);
             case "wait_for_it" -> new WaitForItSession(services, config, context);
+            case DubkiSession.ID -> new DubkiSession(services, config, context);
             default -> throw new IllegalArgumentException("Unknown party round: " + mode);
         };
     }
@@ -36,6 +37,7 @@ final class PartyRoundFactory {
     static Component title(String mode) {
         return switch (mode) {
             case FurryQuestSession.ID,
+                    DubkiSession.ID,
                     "gartic_phone",
                     "hole_in_the_wall",
                     "pvp",

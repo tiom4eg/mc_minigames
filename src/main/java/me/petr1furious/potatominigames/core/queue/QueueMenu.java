@@ -88,7 +88,7 @@ public final class QueueMenu implements Listener {
                             "combat",
                             Material.RED_STAINED_GLASS_PANE,
                             NamedTextColor.RED,
-                            List.of("arms_race", "one_shot", "miners")),
+                            List.of("arms_race", "one_shot", "miners", "dubki_vpn")),
                     new PartyGroup(
                             27,
                             29,
