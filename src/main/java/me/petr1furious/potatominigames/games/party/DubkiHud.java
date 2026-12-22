@@ -78,6 +78,10 @@ final class DubkiHud {
                 .append(detail);
     }
 
+    static Component announcement(Event event) {
+        return tr("announce." + key(event));
+    }
+
     static Component event(Event event, Site target) {
         String label = "event." + key(event);
         return switch (event) {

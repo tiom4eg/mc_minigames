@@ -274,7 +274,11 @@ final class DubkiSession extends PartySurvivalSession {
         effects.refresh(net);
         if (preview != net.preview() && net.preview() != null)
             PartySounds.play(audience, Sound.BLOCK_NOTE_BLOCK_BIT, .6f, .75f);
-        if (event != net.event() && net.event() != null) effects.event(net, audience);
+        if (event != net.event() && net.event() != null) {
+            effects.event(net, audience);
+            if (!net.done())
+                announceTitle(Component.empty(), DubkiHud.announcement(net.event()), 1);
+        }
         show.update(net, players, audience, positions, heights);
         for (var player : players) motion(player);
         if (net.event() == Event.BASS) {

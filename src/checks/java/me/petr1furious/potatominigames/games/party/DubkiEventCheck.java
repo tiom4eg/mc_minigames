@@ -59,6 +59,18 @@ final class DubkiEventCheck {
                 check(
                         PartyText.width(plain) <= 288 && !plain.contains("<arg:"),
                         "Event preview fits: " + plain);
+                // An oversized subtitle would replace the player's action bar or go to chat.
+                var announcement = I18n.plain(DubkiHud.announcement(event), locale);
+                check(
+                        !announcement.isBlank()
+                                && announcement.lines().count() == 1
+                                && PartyText.width(announcement) <= 144,
+                        "One short event subtitle for "
+                                + event
+                                + " in "
+                                + locale
+                                + ": "
+                                + announcement);
             }
         routes();
         dorm();
