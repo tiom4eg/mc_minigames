@@ -14,6 +14,7 @@ import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Axis;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
+import org.bukkit.GameRules;
 import org.bukkit.Keyed;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -25,6 +26,7 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.Orientable;
 import org.bukkit.block.data.type.Leaves;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
@@ -47,9 +49,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
 
 final class UhcItems {
+    private static final int APPLE_BONUS_ROLL = 50;
     private static final int MAX_TRUNK_RADIUS = 4;
     private static final int MAX_TRUNK_HEIGHT = 32;
     private static final int MAX_LOGS = 96;
@@ -95,6 +99,22 @@ final class UhcItems {
 
     void onBlockDrops(BlockDropItemEvent event) {
         Material source = event.getBlockState().getType();
+        if (Tag.LEAVES.isTagged(source)) {
+            if (rollLeafApple(event.getBlock().getWorld())) {
+                for (Item drop : event.getItems()) {
+                    // Harvesting the leaf block itself (shears or Silk Touch) cannot give apples.
+                    if (drop.getItemStack().getType() == source) return;
+                }
+                var block = event.getBlock();
+                Item apple =
+                        block.getWorld()
+                                .createEntity(block.getLocation().add(0.5, 0.5, 0.5), Item.class);
+                apple.setItemStack(ItemStack.of(Material.APPLE));
+                apple.setPickupDelay(10);
+                event.getItems().add(apple);
+            }
+            return;
+        }
         if (settings.cutClean()) {
             switch (source) {
                 case IRON_ORE, DEEPSLATE_IRON_ORE ->
@@ -135,6 +155,19 @@ final class UhcItems {
                                             > 64.0) return;
                             fell(player, root, source, leaves, slot, axe);
                         });
+    }
+
+    void onLeavesDecay(Block block) {
+        World world = block.getWorld();
+        if (rollLeafApple(world)) {
+            world.dropItemNaturally(
+                    block.getLocation().add(0.5, 0.5, 0.5), ItemStack.of(Material.APPLE));
+        }
+    }
+
+    private static boolean rollLeafApple(World world) {
+        return ThreadLocalRandom.current().nextInt(APPLE_BONUS_ROLL) == 0
+                && Boolean.TRUE.equals(world.getGameRuleValue(GameRules.BLOCK_DROPS));
     }
 
     private static void smelt(BlockDropItemEvent event, Material raw, Material result) {

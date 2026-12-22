@@ -4,7 +4,6 @@ import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
 import com.destroystokyo.paper.event.player.PlayerStartSpectatingEntityEvent;
 import com.destroystokyo.paper.profile.PlayerProfile;
 
-import io.papermc.paper.event.player.AsyncChatEvent;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 
 import me.petr1furious.potatominigames.core.command.CommandFailure;
@@ -53,6 +52,7 @@ import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.CrafterCraftEvent;
+import org.bukkit.event.block.LeavesDecayEvent;
 import org.bukkit.event.entity.AreaEffectCloudApplyEvent;
 import org.bukkit.event.entity.EntityCombustByEntityEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -60,18 +60,17 @@ import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
+import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.PotionSplashEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
-import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.world.LootGenerateEvent;
@@ -88,9 +87,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 final class UhcSession implements GameSession {
@@ -166,6 +163,7 @@ final class UhcSession implements GameSession {
     private final UhcSettings settings;
     private final boolean teams;
     private final UhcItems items;
+    private final UhcAppleHealing appleHealing;
 
     /** Squad members are consecutive so their initial and deathmatch positions are adjacent. */
     private final Map<UUID, Fighter> roster = new LinkedHashMap<>();
@@ -173,7 +171,6 @@ final class UhcSession implements GameSession {
     private final Map<UUID, Fighter> bodyOwners = new HashMap<>();
     private final Map<BodyChunk, Integer> bodyTickets = new HashMap<>();
     private final List<BodyChunk> spawnTickets = new ArrayList<>();
-    private final Set<UUID> observerChat = ConcurrentHashMap.newKeySet();
     private final ExtraEvents extraEvents = new ExtraEvents();
     private World survival;
     private World combatWorld;
@@ -195,6 +192,7 @@ final class UhcSession implements GameSession {
         this.services = services;
         this.settings = settings;
         teams = "teams".equals(mode);
+        appleHealing = new UhcAppleHealing(services.plugin(), this::playing);
         items =
                 new UhcItems(
                         settings,
@@ -239,7 +237,6 @@ final class UhcSession implements GameSession {
             arenaAt = settings.limitSeconds() - Math.max(1, combatSeconds / 4);
         }
 
-        Bukkit.getPluginManager().registerEvents(extraEvents, services.plugin());
         for (Player player : services.participants().onlinePlayers()) {
             player.setGameMode(GameMode.SPECTATOR);
             if (!transfer(player, observerSpawn)) {
@@ -254,6 +251,7 @@ final class UhcSession implements GameSession {
                                 BossBar.Overlay.PROGRESS);
         services.bossBars().showAll(bar);
         items.registerRecipe();
+        Bukkit.getPluginManager().registerEvents(extraEvents, services.plugin());
         Bukkit.getScheduler()
                 .runTask(services.plugin(), () -> prepareSpawns(squads, new HashMap<>(), 0));
     }
@@ -665,7 +663,6 @@ final class UhcSession implements GameSession {
         player.setGameMode(GameMode.SPECTATOR);
         player.setSpectatorTarget(null);
         if (!player.getLocation().equals(observerSpawn)) transfer(player, observerSpawn);
-        observerChat.add(player.getUniqueId());
     }
 
     @Override
@@ -873,7 +870,7 @@ final class UhcSession implements GameSession {
 
     @Override
     public void onParticipantLeave(Player player) {
-        observerChat.remove(player.getUniqueId());
+        appleHealing.stop(player);
         Fighter fighter = roster.get(player.getUniqueId());
         if (!services.session().isRunning() || fighter == null || !fighter.alive) return;
         if (fighter.body != null) {
@@ -1014,7 +1011,7 @@ final class UhcSession implements GameSession {
         releaseSpawnTickets();
         items.unregisterRecipe();
         HandlerList.unregisterAll(extraEvents);
-        observerChat.clear();
+        appleHealing.close();
         if (borderTicker != null) borderTicker.cancel();
         for (Fighter fighter : roster.values()) {
             if (fighter.body != null) detachBody(fighter).mob.remove();
@@ -1161,6 +1158,13 @@ final class UhcSession implements GameSession {
         if (playing(event.getPlayer())) items.onConsume(event);
     }
 
+    @Override
+    public void onFoodLevelChange(FoodLevelChangeEvent event) {
+        if (event.getEntity() instanceof Player player && playing(player)) {
+            appleHealing.onFoodLevelChange(player, event);
+        }
+    }
+
     private final class ExtraEvents implements Listener {
         @EventHandler(priority = EventPriority.HIGHEST)
         public void onPrepareCraft(PrepareItemCraftEvent event) {
@@ -1194,28 +1198,10 @@ final class UhcSession implements GameSession {
             }
         }
 
-        @EventHandler
-        public void onChangeWorld(PlayerChangedWorldEvent event) {
-            Player player = event.getPlayer();
-            if (observing(player) && services.session().owns(player.getWorld())) {
-                observerChat.add(player.getUniqueId());
-            } else {
-                observerChat.remove(player.getUniqueId());
-            }
-        }
-
-        @EventHandler
-        public void onQuit(PlayerQuitEvent event) {
-            observerChat.remove(event.getPlayer().getUniqueId());
-        }
-
-        @EventHandler(ignoreCancelled = true)
-        public void onChat(AsyncChatEvent event) {
-            if (observerChat.contains(event.getPlayer().getUniqueId())) {
-                event.setCancelled(true);
-                event.getPlayer()
-                        .sendMessage(I18n.tr("uhc.rule.observer_chat").color(NamedTextColor.GRAY));
-            }
+        @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
+        public void onLeavesDecay(LeavesDecayEvent event) {
+            var block = event.getBlock();
+            if (!preparing && block.getWorld().equals(combatWorld)) items.onLeavesDecay(block);
         }
 
         @EventHandler(ignoreCancelled = true)
