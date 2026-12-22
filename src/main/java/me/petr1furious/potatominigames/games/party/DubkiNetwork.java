@@ -6,6 +6,7 @@ import java.util.*;
 final class DubkiNetwork {
     static final int STEP = 4;
     static final int SECOND = 20 / STEP;
+    static final int FIRST_EVENT = 10 * SECOND;
     static final int LIMIT = 135 * SECOND;
     static final int FINALE = 18 * SECOND;
     static final int COPY_AMOUNT = 75;
@@ -16,6 +17,9 @@ final class DubkiNetwork {
     static final int ROAMING_WINDOW = 6 * SECOND;
     static final int SLIPPER_DELAY = 8;
     static final double SLIPPER_RADIUS = 2.2;
+    static final int VOLLEY = 4 * SECOND;
+    static final int BASS_CHARGE = 2;
+    private static final double WAVE_REACH = 1.25;
 
     record Point(double x, double z) {
         static final Point ORIGIN = new Point(0, 0);
@@ -181,7 +185,7 @@ final class DubkiNetwork {
             rosterSize,
             capacity = 1,
             bandwidth,
-            nextEvent = 10 * SECOND,
+            nextEvent = FIRST_EVENT,
             eventIndex,
             started,
             expires;
@@ -436,7 +440,7 @@ final class DubkiNetwork {
     }
 
     int volleyAge() {
-        return eventAge() % (4 * SECOND);
+        return eventAge() % VOLLEY;
     }
 
     List<Point> marks() {
@@ -454,17 +458,30 @@ final class DubkiNetwork {
     }
 
     int wave() {
-        return eventAge() / (4 * SECOND);
+        return eventAge() / VOLLEY;
     }
 
-    double waveRadius() {
-        if (event != Event.BASS) return 0;
-        return Math.max(0, eventAge() % (4 * SECOND) - 2) * 1.25;
+    static double waveRadius(int age) {
+        return Math.max(0, age - BASS_CHARGE) * 1.25;
+    }
+
+    // Warn two samples (eight game ticks) before the leading edge reaches these feet.
+    boolean waveSoon(Point at) {
+        if (event != Event.BASS || volleyAge() + 2 <= BASS_CHARGE) return false;
+        double radius = waveRadius(volleyAge());
+        double distance = Math.hypot(at.x(), at.z());
+        return (radius == 0 || distance > radius + WAVE_REACH)
+                && distance <= waveRadius(Math.min(VOLLEY - 1, volleyAge() + 2)) + WAVE_REACH;
+    }
+
+    boolean touchesWave(Point at) {
+        if (event != Event.BASS) return false;
+        double radius = waveRadius(volleyAge());
+        return radius > 0 && Math.abs(Math.hypot(at.x(), at.z()) - radius) <= WAVE_REACH;
     }
 
     boolean hitsWave(Point at, double height) {
-        double radius = waveRadius();
-        return radius > 0 && height < .55 && Math.abs(Math.hypot(at.x(), at.z()) - radius) <= 1.2;
+        return height < .55 && touchesWave(at);
     }
 
     private boolean lastOakStanding() {

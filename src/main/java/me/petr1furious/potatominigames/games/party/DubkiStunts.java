@@ -103,6 +103,10 @@ final class DubkiStunts {
         return certified.contains(id);
     }
 
+    boolean jumped(UUID id) {
+        return jumped.contains(id);
+    }
+
     int growth(UUID id) {
         var r = roots.get(id);
         return r == null ? 0 : age - r.since() + 1;

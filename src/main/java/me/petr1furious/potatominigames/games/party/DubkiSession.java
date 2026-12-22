@@ -56,7 +56,9 @@ final class DubkiSession extends PartySurvivalSession {
         Gadget gadget;
         long dash, punch, safe, shield, trail, boost, noticedUntil, lastPickup = -100, inputLock;
         int chain;
-        int hitWave = -1;
+        int heldSlot;
+        long hintUntil;
+        int warnedWave = -1, resolvedWave = -1;
         Component notice;
         boolean glowing;
         Site previousSite;
@@ -191,7 +193,7 @@ final class DubkiSession extends PartySurvivalSession {
                             List.of(
                                     I18n.render(
                                             tr("use." + key)
-                                                    .color(GRAY)
+                                                    .color(WHITE)
                                                     .decoration(TextDecoration.ITALIC, false),
                                             player)));
                 });
@@ -203,7 +205,9 @@ final class DubkiSession extends PartySurvivalSession {
         String key = DubkiHud.key(runner.gadget);
         player.getInventory().setItem(1, item(player, runner.gadget.material, key));
         if (cycle > 0) {
-            notice(player, tr("new", tr(key)).color(LIGHT_PURPLE));
+            if (player.getInventory().getHeldItemSlot() == 1) runner.hintUntil = elapsed() + 30;
+            else if (net.event() == null)
+                notice(player, tr("new", tr("slot." + key)).color(LIGHT_PURPLE));
             player.playSound(player, Sound.ITEM_ARMOR_EQUIP_LEATHER, .45f, 1.5f);
         }
     }
@@ -274,16 +278,17 @@ final class DubkiSession extends PartySurvivalSession {
         effects.refresh(net);
         if (preview != net.preview() && net.preview() != null)
             PartySounds.play(audience, Sound.BLOCK_NOTE_BLOCK_BIT, .6f, .75f);
-        if (event != net.event() && net.event() != null) {
-            effects.event(net, audience);
-            if (!net.done())
-                announceTitle(Component.empty(), DubkiHud.announcement(net.event()), 1);
-        }
+        if (event != net.event() && net.event() != null) effects.event(net, audience);
+        var cue = DubkiHud.cue(net);
+        if (cue != null) announceTitle(Component.empty(), cue, 1);
         show.update(net, players, audience, positions, heights);
         for (var player : players) motion(player);
-        if (net.event() == Event.BASS) {
-            effects.bass(net, audience);
-            for (var player : players) dodge(player);
+        effects.bass.update(net, audience);
+        if (net.event() == Event.BASS && !net.done()) {
+            for (var player : players) {
+                var id = player.getUniqueId();
+                dodge(player, positions.get(id), heights.get(id));
+            }
         }
         if (net.event() == Event.SLIPPERS) {
             effects.slippers(net, audience);
@@ -372,18 +377,30 @@ final class DubkiSession extends PartySurvivalSession {
         }
     }
 
-    private void dodge(Player player) {
+    private void dodge(Player player, Point at, double height) {
         var runner = runners.get(player.getUniqueId());
+        if (runner.resolvedWave == net.wave()) return;
+        if (!net.touchesWave(at)) {
+            if (runner.warnedWave != net.wave() && runner.shield <= elapsed() && net.waveSoon(at)) {
+                runner.warnedWave = net.wave();
+                DubkiBass.jump(player);
+            }
+            return;
+        }
+        // Resolve on first contact. Landing on the trailing edge is a successful jump.
+        runner.resolvedWave = net.wave();
+        if (runner.shield > elapsed()) return;
+        if (!net.hitsWave(at, height)) {
+            player.playSound(player, Sound.BLOCK_NOTE_BLOCK_CHIME, .74f, 1.9f);
+            return;
+        }
         var loc = player.getLocation();
-        if (runner.hitWave == net.wave()
-                || runner.shield > elapsed()
-                || !net.hitsWave(point(loc), loc.getY() - DubkiArena.FLOOR - 1)) return;
-        runner.hitWave = net.wave();
         var push =
                 loc.toVector()
                         .subtract(effects.at(net.layout.center(Site.HUB), 0).toVector())
                         .setY(0);
         if (push.lengthSquared() > .01) push.normalize().multiply(.95);
+        else push = forward(player).multiply(-.95);
         player.setVelocity(push.setY(.38));
         player.playSound(player, Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, .6f, .8f);
         player.spawnParticle(Particle.NOTE, loc.add(0, 1, 0), 8, .25, .2, .25, 0);
@@ -468,8 +485,22 @@ final class DubkiSession extends PartySurvivalSession {
                                 ? tr("shielded", (runner.shield - elapsed() + 19) / 20)
                                         .color(LIGHT_PURPLE)
                                 : null;
-        var objective = objective(player);
-        if (objective != null && net.stunts.award(id) == 0) detail = objective;
+        int slot = player.getInventory().getHeldItemSlot();
+        if (slot != runner.heldSlot) {
+            runner.heldSlot = slot;
+            runner.hintUntil = elapsed() + 30;
+        }
+        if (runner.noticedUntil <= elapsed()
+                && runner.hintUntil > elapsed()
+                && (slot == 0 || slot == 1 && runner.gadget != null)) {
+            detail =
+                    slot == 0
+                            ? tr("use.dash").color(AQUA)
+                            : tr("use." + DubkiHud.key(runner.gadget)).color(LIGHT_PURPLE);
+        } else if (runner.noticedUntil <= elapsed()) {
+            var objective = objective(player);
+            if (objective != null) detail = objective;
+        }
         if (detail == null && net.rate(id) <= 0) {
             var loc = player.getLocation();
             var at = point(loc);
@@ -497,35 +528,32 @@ final class DubkiSession extends PartySurvivalSession {
         var id = player.getUniqueId();
         var stunts = net.stunts;
         var event = net.event();
-        if (stunts.campus() != null) {
-            var loc = player.getLocation();
-            return DubkiHud.objective(net, id, point(loc), loc.getYaw(), player.isSneaking());
-        }
+        if (event == null) return null;
+        var loc = player.getLocation();
+        var at = point(loc);
+        if (event == Event.PHONE && mobile != null && net.link(id) != Site.PHONE)
+            return tr(
+                            "guest_tip",
+                            DubkiHud.arrow(at, loc.getYaw(), point(mobile.getLocation())),
+                            mobile.getName())
+                    .color(LIGHT_PURPLE);
         if ((event == Event.GOOSE || event == Event.AD) && stunts.actor() != null) {
             if (id.equals(stunts.carrier())) return tr("goose.run").color(GOLD);
-            var loc = player.getLocation();
-            var offset = stunts.actor().minus(point(loc));
-            var arrow = ParkourGuide.direction(loc.getYaw(), offset.x(), offset.z());
             String key =
                     event == Event.AD
                             ? "ad.find"
                             : stunts.carrier() == null ? "goose.find" : "goose.steal";
-            return tr(key, Component.text(arrow, AQUA)).color(YELLOW);
+            return tr(key, DubkiHud.arrow(at, loc.getYaw(), stunts.actor())).color(YELLOW);
         }
-        if (event == Event.CAPTCHA && stunts.growth(id) > 0 && !stunts.rooted(id)) {
-            int bars = stunts.growth(id);
-            return tr("captcha.wait", Component.text("▌".repeat(bars), GREEN)).color(YELLOW);
-        }
-        if (event == Event.BIN && !stunts.recovered(id)) return tr("bin.ready").color(GOLD);
         var partner = stunts.partner(id);
         if (partner != null) {
-            var loc = player.getLocation();
-            var delta = partner.at().minus(point(loc));
-            var arrow = ParkourGuide.direction(loc.getYaw(), delta.x(), delta.z());
-            return tr("cable.tight", Component.text(arrow, YELLOW), names.get(partner.id()))
+            return tr(
+                            "cable.tight",
+                            DubkiHud.arrow(at, loc.getYaw(), partner.at()),
+                            names.get(partner.id()))
                     .color(RED);
         }
-        return null;
+        return DubkiHud.objective(net, id, at, loc.getYaw(), player.isSneaking());
     }
 
     private void updateHost(List<Player> players) {
@@ -538,10 +566,7 @@ final class DubkiSession extends PartySurvivalSession {
                             .findFirst()
                             .orElseThrow();
             mobile.setGlowing(true);
-            for (var player : players)
-                player.sendMessage(
-                        (player.equals(mobile) ? tr("host_tip") : tr("guest_tip", mobile.getName()))
-                                .color(LIGHT_PURPLE));
+            mobile.sendMessage(tr("host_tip").color(LIGHT_PURPLE));
         }
         var at = mobile.getLocation();
         DubkiEffects.ring(at.clone().add(0, .15, 0), 4, 24, Color.FUCHSIA);
@@ -713,6 +738,8 @@ final class DubkiSession extends PartySurvivalSession {
             // Both interaction events may arrive for the same click after selecting slot one.
             runner.inputLock = elapsed() + 3;
             runner.gadget = null;
+            runner.heldSlot = 0;
+            runner.hintUntil = 0;
             p.getInventory().setItem(1, null);
             p.getInventory().setHeldItemSlot(0);
         }

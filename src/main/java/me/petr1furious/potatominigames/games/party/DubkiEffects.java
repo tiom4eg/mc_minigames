@@ -40,6 +40,7 @@ final class DubkiEffects {
     private final World world;
     private final DubkiLayout layout;
     private final Scenery court;
+    final DubkiBass bass;
     private final Map<Point, ItemDisplay> sheets = new HashMap<>();
     private final List<ItemDisplay> slippers = new ArrayList<>();
     private final Map<UUID, String> viewers = new HashMap<>();
@@ -50,6 +51,7 @@ final class DubkiEffects {
         this.world = world;
         this.layout = layout;
         court = DubkiArena.in(world);
+        bass = new DubkiBass(at(Point.ORIGIN, 0));
     }
 
     Location at(Point point, double height) {
@@ -320,24 +322,6 @@ final class DubkiEffects {
         }
     }
 
-    void bass(DubkiNetwork net, Collection<Player> audience) {
-        double radius = net.waveRadius();
-        var center = at(layout.center(Site.HUB), .21);
-        if (radius == 0) {
-            world.spawnParticle(Particle.NOTE, center.clone().add(0, 1, 0), 6, .75, .25, .75, 0);
-            return;
-        }
-        if (radius == 1.25) {
-            PartySounds.play(audience, Sound.BLOCK_NOTE_BLOCK_BASS, 1, .55f);
-            PartySounds.play(audience, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, .7f, .65f);
-        }
-        ring(
-                center,
-                radius,
-                Math.clamp((int) (radius * 7), 16, 96),
-                net.wave() == 0 ? Color.FUCHSIA : Color.AQUA);
-    }
-
     void path(Player player, Site goal) {
         var start = player.getLocation();
         start.setY(DubkiArena.FLOOR + 1.15);
@@ -419,6 +403,7 @@ final class DubkiEffects {
     }
 
     void close() {
+        bass.clear();
         slippers.forEach(Entity::remove);
         slippers.clear();
         sheets.values().forEach(Entity::remove);

@@ -374,6 +374,10 @@ final class DubkiCampus {
         return age >= greenAt && !pressed;
     }
 
+    boolean justGreen() {
+        return age == greenAt && !pressed;
+    }
+
     boolean pressed() {
         return pressed;
     }

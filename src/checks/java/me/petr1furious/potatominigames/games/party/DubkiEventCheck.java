@@ -59,19 +59,8 @@ final class DubkiEventCheck {
                 check(
                         PartyText.width(plain) <= 288 && !plain.contains("<arg:"),
                         "Event preview fits: " + plain);
-                // An oversized subtitle would replace the player's action bar or go to chat.
-                var announcement = I18n.plain(DubkiHud.announcement(event), locale);
-                check(
-                        !announcement.isBlank()
-                                && announcement.lines().count() == 1
-                                && PartyText.width(announcement) <= 144,
-                        "One short event subtitle for "
-                                + event
-                                + " in "
-                                + locale
-                                + ": "
-                                + announcement);
             }
+        cues();
         routes();
         dorm();
         action();
@@ -79,6 +68,64 @@ final class DubkiEventCheck {
         rematches();
         DubkiStuntCheck.run();
         DubkiCampusCheck.run();
+    }
+
+    private static void cues() {
+        for (var event : Event.values()) {
+            var n = during(event);
+            int flashes = 0;
+            while (n.event() == event) {
+                var cue = DubkiHud.cue(n);
+                if (cue != null) {
+                    flashes++;
+                    for (var locale : List.of(Locale.ENGLISH, Locale.forLanguageTag("ru"))) {
+                        String banner = I18n.plain(DubkiHud.banner(n), locale);
+                        check(PartyText.width(banner) <= 288, "Event instructions fit: " + banner);
+                        // An oversized subtitle would replace the action bar or go to chat.
+                        String line = I18n.plain(cue, locale);
+                        check(
+                                !line.isBlank()
+                                        && line.lines().count() == 1
+                                        && PartyText.width(line) <= 144,
+                                "Short subtitle for " + event + ": " + line);
+                    }
+                }
+                if (n.eventAge() == 0) {
+                    check(
+                            DubkiHud.tr("announce." + DubkiHud.key(event)).equals(cue),
+                            "Start cue for " + event);
+                }
+                if (event == Event.CAPTCHA && n.eventAge() == DubkiStunts.JUMP)
+                    check(DubkiHud.tr("captcha.jump").equals(cue), "Prompt the jump at phase two");
+                if (event == Event.CAMERA && n.eventAge() == DubkiCampus.HALF)
+                    check(DubkiHud.tr("camera.turn").equals(cue), "Turn for the second photo");
+                if (event == Event.BUTTON && n.stunts.campus().green())
+                    check(flashes == 2, "Show CLICK as soon as green appears");
+                n.step(IDLE);
+            }
+            int expected =
+                    switch (event) {
+                        case CAPTCHA, CAMERA, BUTTON -> 2;
+                        default -> 1;
+                    };
+            check(
+                    flashes == expected && DubkiHud.cue(n) == null,
+                    "Only prompt at the start and on a change of action: " + event);
+        }
+        var group = during(Event.GROUP);
+        var outside = new Point(0, 4);
+        group.step(Map.of(A, NORTH, B, outside));
+        check(group.link(B) == null && group.guide(B) == Site.KZ, "The ordinary route is south");
+        var hint = DubkiHud.objective(group, B, outside, 0, false);
+        check(
+                hint != null
+                        && I18n.plain(hint, Locale.ENGLISH)
+                                .contains(I18n.plain(DubkiHud.name(Site.NL), Locale.ENGLISH)),
+                "Point to the group instead of the nearest empty oak");
+        var gym = during(Event.GYM);
+        check(
+                DubkiHud.objective(gym, A, NORTH, 0, false) != null,
+                "Give a stationary runner the sprint instruction");
     }
 
     private static void rematches() {
@@ -237,13 +284,25 @@ final class DubkiEventCheck {
         check(n.papers().size() == 2, "Second paper drop");
         for (int i = 0; i < 4 * SECOND; i++) n.step(IDLE);
         check(n.papers().isEmpty() && !n.copy(A, B), "Temporary jobs expire");
-        n = during(Event.BASS);
-        var waves = new HashSet<Integer>();
-        for (int i = 0; i < Event.BASS.duration; i++) {
-            if (n.hitsWave(NORTH, 0)) waves.add(n.wave());
-            check(!n.hitsWave(NORTH, .95), "A well-timed jump clears the bass");
-            n.step(IDLE);
+        for (double radius : new double[] {0, .5, 5, 9, 10, 11, 16}) {
+            n = during(Event.BASS);
+            var at = new Point(radius, 0);
+            var waves = new HashSet<Integer>();
+            int warned = -1;
+            for (int i = 0; i < Event.BASS.duration; i++) {
+                if (n.waveSoon(at) && warned == -1) warned = i;
+                if (n.hitsWave(at, 0) && waves.add(n.wave())) {
+                    check(
+                            warned >= 0 && i - warned == 2,
+                            "Jump cue leads the hit by 8 ticks at " + radius);
+                    warned = -1;
+                }
+                check(!n.hitsWave(at, .95), "A well-timed jump clears the bass");
+                n.step(IDLE);
+            }
+            check(
+                    waves.size() == 2 && !n.hitsWave(at, 0) && !n.waveSoon(at),
+                    "Two distinct bass pulses, no stale warning");
         }
-        check(waves.size() == 2 && !n.hitsWave(NORTH, 0), "Two distinct bass pulses");
     }
 }

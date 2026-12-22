@@ -55,9 +55,9 @@ The layout stays fixed during a round. The brightest Wi-Fi sign and the most fil
 
 Right-click the feather to dash every four seconds, punch to push and sprint over gold to accelerate. Collect a diamond for 1.5%. Reach the next diamond at another oak within six seconds to get 3% instead. Diamonds respawn after 2.8 seconds with one or two players, 2.4 seconds with three to five and two seconds with six or more.
 
-A one-use gadget arrives in slot 2 every 12 seconds. Right-click to use it. The cable pulls a rival and Change IP swaps places with one. Both reach 12 blocks. AdBlock protects against rival actions and event knockback for five seconds. Aim DDoS at an oak to jam it for 2.6 seconds.
+A one-use gadget arrives in slot 2 every 12 seconds. Right-click to use it. The feather and all four gadgets show one line explaining the action in the inventory and when selected. The cable pulls a rival and Change IP swaps places with one. Both reach 12 blocks. AdBlock protects against rival actions and event knockback for five seconds. Aim DDoS at an oak to jam it for 2.6 seconds.
 
-A full round draws nine distinct events from 32. The first starts ten seconds in and the next eight start at 12-second intervals. The boss bar gives two seconds of warning and keeps the instructions visible. Each event starts with one short, localized subtitle for one second. Each group of three combines a simple rule and a physical challenge in either order, then a disruption. Every group includes at least one of the ten events from Cookie to Spam button below. The goose and the ad never share a group or appear back to back. The next multiplayer match skips events that actually started in the previous match, even across the standalone queue and tournaments. This history lasts until the server restarts. Practice leaves it untouched.
+A full round draws nine distinct events from 32. The first starts ten seconds in and the next eight start at 12-second intervals. The boss bar shows the goal until the first two-second event preview, then gives the current rule and timer during each event. A one-second subtitle tells players what to do. CAPTCHA, the camera and the button give a second cue when the action changes. Each group of three combines a simple rule and a physical challenge in either order, then a disruption. Every group includes at least one of the ten events from Cookie to Spam button below. The goose and the ad never share a group or appear back to back. The next multiplayer match skips events that actually started in the previous match, even across the standalone queue and tournaments. This history lasts until the server restarts. Practice leaves it untouched.
 
 | Event | What to do |
 | --- | --- |
@@ -68,7 +68,7 @@ A full round draws nine distinct events from 32. The first starts ten seconds in
 | Gym class | Sprint anywhere in the courtyard to download at 1.8% per second. |
 | Printer | Catch loose pages worth 3% on gold pads. A second batch appears after four seconds. |
 | Library | Sneak in a ring for double download speed. |
-| Bass | Jump over two expanding waves from the center or get knocked away. |
+| Bass | Jump the two glowing rings. A drum count precedes each wave. A personal chime and JUMP cue come just before the ring reaches you. Clearing the front edge counts even if you land on the back edge. |
 | Flying slippers | Step out of the warning circles within 1.6 seconds. Watch for the second volley. |
 | Copy homework | Punch a rival to steal 1.5% at most once every two seconds. |
 | Beaver | Move off the oak with a severed cable for six seconds. |

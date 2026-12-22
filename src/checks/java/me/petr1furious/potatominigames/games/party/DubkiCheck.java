@@ -262,6 +262,21 @@ final class DubkiCheck {
             check(
                     instruction.contains("100%") && PartyText.width(instruction) <= 288,
                     "The goal fits above the hotbar: " + instruction);
+            var opening = new DubkiNetwork(new Random(11), 2);
+            opening.step(Map.of(A, NORTH, B, SOUTH));
+            check(
+                    I18n.plain(DubkiHud.banner(opening), locale).equals(instruction),
+                    "Keep the goal visible until the first preview");
+            for (String key : List.of("dash", "cable", "swap", "block", "ddos")) {
+                var action = DubkiHud.tr("use." + key);
+                String text = I18n.plain(action, locale);
+                String bar = I18n.plain(DubkiHud.action(opening, A, action), locale);
+                check(
+                        text.startsWith(locale.equals(Locale.ENGLISH) ? "Right-click" : "ПКМ")
+                                && text.lines().count() == 1
+                                && PartyText.width(bar) + PartyText.width("9") <= 288,
+                        "One short item action beside the meter: " + bar);
+            }
         }
         var n = new DubkiNetwork(new Random(11), 6);
         var left = new Point(-.2, -11);
