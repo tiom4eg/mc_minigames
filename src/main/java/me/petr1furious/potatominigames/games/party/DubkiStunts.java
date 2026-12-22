@@ -22,6 +22,12 @@ final class DubkiStunts {
     private final Map<UUID, Impulse> impulses = new HashMap<>();
     private final Map<UUID, Integer> awards = new HashMap<>();
     private DubkiTraffic traffic;
+    private DubkiCampus campus;
+
+    DubkiCampus campus() {
+        return campus;
+    }
+
     private Point actor, facing;
     private int dodge = -1;
     private UUID clicked;
@@ -104,6 +110,21 @@ final class DubkiStunts {
 
     private void begin(Event next, DubkiNetwork net, Random random) {
         active = next;
+        campus =
+                switch (next) {
+                    case COOKIE,
+                            PARCEL,
+                            DERBY,
+                            CAMERA,
+                            LETTER,
+                            REWIND,
+                            SUPPORT,
+                            PRESS,
+                            NOODLES,
+                            BUTTON ->
+                            new DubkiCampus(next, random, impulses, awards);
+                    case null, default -> null;
+                };
         traffic = next == Event.RKN || next == Event.DEAN ? new DubkiTraffic(net, random) : null;
         actor = next == Event.AD || next == Event.GOOSE || next == Event.BIN ? Point.ORIGIN : null;
         facing = new Point(0, 1);
@@ -130,6 +151,7 @@ final class DubkiStunts {
             Map<UUID, Point> players,
             Set<UUID> sneaking,
             Map<UUID, Double> heights,
+            Map<UUID, Point> looks,
             Random random) {
         impulses.clear();
         stretched.clear();
@@ -140,6 +162,10 @@ final class DubkiStunts {
         if (next != active) begin(next, net, random);
         if (active == null) return;
         age = preview ? -1 : net.eventAge();
+        if (campus != null) {
+            campus.step(net, players, sneaking, heights, looks);
+            return;
+        }
         switch (active) {
             case RKN, DEAN -> traffic.step(net, age, players, heights, impulses);
             case GOOSE, AD -> {
@@ -162,7 +188,7 @@ final class DubkiStunts {
                     if (y < .25) grounded.add(id);
                     if (age >= JUMP) {
                         roots.remove(id);
-                        if (y > .65 && grounded.remove(id) && jumped.add(id)) awards.put(id, 250);
+                        if (y > .65 && grounded.remove(id) && jumped.add(id)) awards.put(id, 150);
                         return;
                     }
                     if (certified.contains(id)) return;
@@ -173,7 +199,7 @@ final class DubkiStunts {
                     var anchor = roots.get(id);
                     if (anchor == null || anchor.at.distance2(pos) > .3 * .3)
                         roots.put(id, new Root(pos, age));
-                    if (growth(id) >= GROW && certified.add(id)) awards.put(id, 250);
+                    if (growth(id) >= GROW && certified.add(id)) awards.put(id, 150);
                 });
     }
 
@@ -183,7 +209,7 @@ final class DubkiStunts {
                     if (rest.getOrDefault(id, 0) > age) return;
                     double d2 = pos.distance2(Point.ORIGIN);
                     if (d2 <= 1.85 * 1.85 && heights.getOrDefault(id, 0.) < 2.5) {
-                        if (recovered.add(id)) awards.put(id, 150);
+                        if (recovered.add(id)) awards.put(id, 100);
                         impulses.put(id, new Impulse(pos.unit().times(1.25), .77));
                         rest.put(id, age + 2 * SECOND);
                     } else if (d2 <= 13 * 13 && !sneaking.contains(id)) {
@@ -254,7 +280,7 @@ final class DubkiStunts {
                         && net.closer(players, pad, id, winner)) winner = id;
             }
             if (winner != null) {
-                awards.put(winner, 250);
+                awards.put(winner, 150);
                 clouds.remove(pad);
                 refill.put(pad, age + 3 * SECOND);
             }
@@ -262,6 +288,7 @@ final class DubkiStunts {
     }
 
     boolean click(UUID id, Point pos) {
+        if (campus != null) return campus.click(id, pos);
         if (active != Event.AD || actor == null || clicked != null || pos.distance2(actor) > 4 * 4)
             return false;
         clicked = id;
@@ -312,7 +339,7 @@ final class DubkiStunts {
             }
             if (pressed || d2 <= 1.85 * 1.85) {
                 if (active == Event.AD) {
-                    awards.put(target, 350);
+                    awards.put(target, 250);
                     actor = null;
                     return;
                 }
@@ -331,7 +358,7 @@ final class DubkiStunts {
             if (actor.distance2(pos) > .01) facing = pos.minus(actor).unit();
             actor = pos;
             if (age == Event.GOOSE.duration - 1) {
-                awards.put(carrier, 350);
+                awards.put(carrier, 250);
                 settled = true;
             }
         }

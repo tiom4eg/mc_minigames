@@ -16,10 +16,12 @@ final class DubkiCheck {
     private static final Point CENTER = new Point(0, 0);
 
     static void run() {
+        check(LIMIT == 135 * SECOND && 20 == STEP * SECOND, "Exactly 135 seconds at 20 TPS");
         smallLobbies();
         DubkiEventCheck.run();
         loadAndRecovery();
         packetRace();
+        pickupPace();
         roaming();
         podium();
         court();
@@ -50,8 +52,8 @@ final class DubkiCheck {
             }
             check(
                     speeds.size() == count
-                            && Collections.max(speeds) - Collections.min(speeds) == 9
-                            && (size > 5 || speeds.containsAll(Set.of(19, 10))),
+                            && Collections.max(speeds) - Collections.min(speeds) == 6
+                            && (size > 5 || speeds.containsAll(Set.of(13, 7))),
                     "Distinct speeds even with two servers");
             check(signals.size() == count && signals.containsAll(Set.of(1, 4)), "Signal contrast");
             for (int i = 0; i < 10; i++) n.step(Map.of(A, CENTER));
@@ -69,7 +71,8 @@ final class DubkiCheck {
         }
         var n = new DubkiNetwork(new Random(19), 2);
         n.step(Map.of(A, NORTH, B, SOUTH));
-        String label = I18n.plain(DubkiHud.label(n, Site.NL), Locale.ENGLISH);
+        var fastest = n.speed(Site.NL) > n.speed(Site.KZ) ? Site.NL : Site.KZ;
+        String label = I18n.plain(DubkiHud.label(n, fastest), Locale.ENGLISH);
         check(
                 label.contains("%/s") && label.contains("▂▄▆█") && label.contains("1/1"),
                 "A yellow ring still shows its speed and four signal bars");
@@ -126,10 +129,10 @@ final class DubkiCheck {
             crowd.put(new UUID(1, i), n.layout.center(n.layout.oaks.get(i % 4)));
         n.step(crowd);
         for (var id : crowd.keySet())
-            check(n.rate(id) >= 7, "Even a full queue gets at least 0.7%/s when evenly spread");
+            check(n.rate(id) >= 5, "Even a full queue gets at least 0.5%/s when evenly spread");
         int sum = 0;
         for (var site : n.layout.oaks) sum += n.speed(site);
-        check(sum >= 40, "A balanced 16-player lobby can still average 1%/s before pickups");
+        check(sum >= 28, "A balanced 16-player lobby can still average 0.7%/s before pickups");
     }
 
     private static void packetRace() {
@@ -142,8 +145,8 @@ final class DubkiCheck {
         int old = n.progress(A);
         n.step(Map.of(A, at, B, farther, C, SOUTH));
         check(
-                n.bonus(A) == 125 && n.bonus(B) == 0 && n.progress(A) == old + n.rate(A) + 125,
-                "Nearest client wins a single 2.5% burst");
+                n.bonus(A) == 75 && n.bonus(B) == 0 && n.progress(A) == old + n.rate(A) + 75,
+                "Nearest client wins a single 1.5% burst");
         check(n.packet(Site.NL) == null, "No second pickup while recharging");
         for (int i = 0; i < 15; i++) n.step(roster);
         check(
@@ -154,6 +157,24 @@ final class DubkiCheck {
         check(n.bonus(A) == 0 && n.bonus(B) == 0, "No packets from an overloaded oak");
     }
 
+    private static void pickupPace() {
+        for (int size : List.of(2, 3, 5, 6, 16)) {
+            var n = new DubkiNetwork(new Random(17), size);
+            var roster = new LinkedHashMap<UUID, Point>();
+            for (int i = 1; i <= size; i++) roster.put(new UUID(0, i), CENTER);
+            for (int t = 0; t < 2 * SECOND; t++) n.step(roster);
+            roster.put(A, n.packet(Site.NL));
+            n.step(roster);
+            check(n.bonus(A) == BURST, "First pickup uses the shared rules");
+            roster.put(A, CENTER);
+            int delay = size == 2 ? 14 : size <= 5 ? 12 : 10;
+            for (int t = 1; t <= delay; t++) {
+                n.step(roster);
+                check((n.packet(Site.NL) != null) == (t == delay), "Diamond refill for " + size);
+            }
+        }
+    }
+
     private static void roaming() {
         var n = new DubkiNetwork(new Random(9), 2);
         for (int i = 0; i < 10; i++) n.step(Map.of(A, CENTER));
@@ -162,26 +183,26 @@ final class DubkiCheck {
         for (int i = 0; i < 12; i++) n.step(Map.of(A, new Point(6, -6)));
         n.step(Map.of(A, n.packet(Site.KZ)));
         check(
-                n.progress(A) == first + n.rate(A) + 200,
-                "A second oak within 6 seconds pays 4% for the detour");
-        for (int i = 0; i < 12; i++) n.step(Map.of(A, new Point(6, -6)));
+                n.progress(A) == first + n.rate(A) + 150,
+                "A second oak within 6 seconds pays 3% for the detour");
+        for (int i = 0; i < 14; i++) n.step(Map.of(A, new Point(6, -6)));
         int before = n.progress(A);
         n.step(Map.of(A, n.packet(Site.KZ)));
         check(
-                n.progress(A) == before + n.rate(A) + 125,
+                n.progress(A) == before + n.rate(A) + 75,
                 "Staying on one oak cannot chain the roaming bonus");
         var late = new DubkiNetwork(new Random(9), 2);
         for (int i = 0; i < 10; i++) late.step(Map.of(A, CENTER));
         late.step(Map.of(A, late.packet(Site.KZ)));
         for (int i = 0; i < 31; i++) late.step(Map.of(A, CENTER));
         late.step(Map.of(A, late.packet(Site.NL)));
-        check(late.bonus(A) == 125, "An expired roaming window pays base value");
+        check(late.bonus(A) == 75, "An expired roaming window pays base value");
     }
 
     private static void podium() {
         var n = new DubkiNetwork(new Random(10), 3);
         var players = Map.of(A, NORTH, B, NORTH, C, new Point(6, 6));
-        for (int step = 0; step < 450 && !n.done(); step++) n.step(players);
+        for (int step = 0; step < LIMIT && !n.done(); step++) n.step(players);
         check(
                 n.done() && n.progress(A) == n.progress(B) && n.progress(A) > n.progress(C),
                 "Synchronized finish");
@@ -195,16 +216,16 @@ final class DubkiCheck {
         check(n.progress(A) == score, "Presentation cannot alter results");
         var solo = new DubkiNetwork(new Random(17), 1);
         int steps = 0;
-        while (!solo.done() && steps++ < 450) {
+        while (!solo.done() && steps++ < LIMIT) {
             var at = solo.packet(Site.NL);
             solo.step(Map.of(A, at == null ? NORTH : at));
         }
         check(
-                steps < 450 && solo.progress(A) == 5000,
+                steps < LIMIT && solo.progress(A) == 5000,
                 "An active player can reach 100% before timeout");
         var idle = new DubkiNetwork(new Random(17), 1);
-        for (int i = 0; i < 449; i++) idle.step(Map.of(A, new Point(5, 5)));
-        check(!idle.done(), "Full 90 s clock");
+        for (int i = 0; i < LIMIT - 1; i++) idle.step(Map.of(A, new Point(5, 5)));
+        check(!idle.done(), "Full 135 s clock");
         idle.step(Map.of(A, new Point(5, 5)));
         check(
                 idle.done() && idle.result(Set.of(A)).places().isEmpty(),
@@ -213,8 +234,9 @@ final class DubkiCheck {
 
     private static void hud() {
         var network = new DubkiNetwork(new Random(17), 2);
-        for (int i = 0; i < 450; i++) {
+        for (int i = 0; i < LIMIT; i++) {
             network.step(Map.of(A, new Point(5, 5), B, new Point(-5, -5)));
+            check(network.finale() == (i + 1 >= 117 * SECOND), "Double speed spans the last 18 s");
             for (var locale : List.of(Locale.ENGLISH, Locale.forLanguageTag("ru"))) {
                 String banner = I18n.plain(DubkiHud.banner(network), locale);
                 check(!banner.isBlank() && PartyText.width(banner) <= 288, "Boss bar: " + banner);

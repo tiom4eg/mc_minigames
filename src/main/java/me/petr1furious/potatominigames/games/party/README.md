@@ -41,7 +41,7 @@ Set `partyGames.modes` to comma-separated eligible mode IDs and `partyGames.roun
 
 ### Dubki VPN
 
-Stand in an oak's ring to download your term paper. First to 100% wins. If the 90 seconds run out, the most data wins. Equal downloads share a place. Speeds double in the final 12 seconds.
+Stand in an oak's ring to download your term paper. First to 100% wins. If the 135 seconds run out, the most data wins. Equal downloads share a place. Speeds double in the final 18 seconds.
 
 Party Games, saved tournaments and the standalone queue `/play party dubki_vpn` share the same rules. The queue accepts 2–16 players. Practice with `/party test dubki_vpn` skips opponent gadgets and events that require other players.
 
@@ -53,9 +53,11 @@ Party Games, saved tournaments and the standalone queue `/play party dubki_vpn` 
 
 The layout stays fixed during a round. The brightest Wi-Fi sign and the most filled bars indicate the fastest current connection. The number above each ring gives its speed in percent per second. Green means room to join. Yellow warns of a full or slowed connection. Red means switch oaks. Follow the arrow and green sparks. Sharing normally slows the connection. Exceeding its capacity stalls everyone in the ring. When a disruption leaves a single oak on the small court, that oak has room for everyone.
 
-Right-click the feather to dash every four seconds, punch to push and sprint over gold to accelerate. Collect a diamond for 2.5%. Reach the next diamond at another oak within six seconds to get 4% instead. A one-use gadget arrives in slot 2 every 12 seconds. Right-click to use it. The cable pulls a rival and Change IP swaps places with one. Both reach 12 blocks. AdBlock protects against rival actions and event knockback for five seconds. Aim DDoS at an oak to jam it for 2.6 seconds.
+Right-click the feather to dash every four seconds, punch to push and sprint over gold to accelerate. Collect a diamond for 1.5%. Reach the next diamond at another oak within six seconds to get 3% instead. Diamonds respawn after 2.8 seconds with one or two players, 2.4 seconds with three to five and two seconds with six or more.
 
-A full round draws six distinct events from 22. The boss bar gives two seconds of warning. Each half pairs a bonus with a challenge in either order, then a disruption. One of the opening two in each half features a chase, cloud launch, oak test, scooter, tether or trash can. The goose and the ad never share the same half. The next multiplayer match skips events that actually started in the previous match, even across the standalone queue and tournaments. This history lasts until the server restarts. Practice leaves it untouched.
+A one-use gadget arrives in slot 2 every 12 seconds. Right-click to use it. The cable pulls a rival and Change IP swaps places with one. Both reach 12 blocks. AdBlock protects against rival actions and event knockback for five seconds. Aim DDoS at an oak to jam it for 2.6 seconds.
+
+A full round draws nine distinct events from 32. The first starts ten seconds in and the next eight start at 12-second intervals. The boss bar gives two seconds of warning. Each group of three combines a simple rule and a physical challenge in either order, then a disruption. Every group includes at least one of the ten events from Cookie to Spam button below. The goose and the ad never share a group or appear back to back. The next multiplayer match skips events that actually started in the previous match, even across the standalone queue and tournaments. This history lasts until the server restarts. Practice leaves it untouched.
 
 | Event | What to do |
 | --- | --- |
@@ -63,24 +65,34 @@ A full round draws six distinct events from 22. The boss bar gives two seconds o
 | Mobile hotspot | Stay within four blocks of the glowing player. The host earns more with every guest. |
 | Group project | Gather under one oak. More players make it faster and everyone fits. |
 | Student grant | Collect double-value diamonds, including roaming bonuses. |
-| Gym class | Sprint anywhere in the courtyard to download at 2.7% per second. |
-| Printer | Catch loose pages worth 5% on gold pads. A second batch appears after four seconds. |
+| Gym class | Sprint anywhere in the courtyard to download at 1.8% per second. |
+| Printer | Catch loose pages worth 3% on gold pads. A second batch appears after four seconds. |
 | Library | Sneak in a ring for double download speed. |
 | Bass | Jump over two expanding waves from the center or get knocked away. |
 | Flying slippers | Step out of the warning circles within 1.6 seconds. Watch for the second volley. |
-| Copy homework | Punch a rival to steal 2% at most once every two seconds. |
+| Copy homework | Punch a rival to steal 1.5% at most once every two seconds. |
 | Beaver | Move off the oak with a severed cable for six seconds. |
 | Cat torrent | The affected oak runs at half speed. |
 | Kettle | The whole network loses power for two seconds. |
 | Reverse | Leave the affected oak before it drains your progress. |
-| Goose | Catch the goose, then dodge your classmates. Punch the carrier to take it after a short grace period. Whoever holds it at the bell gets 7%. |
-| Cloud upload | Step onto gold to launch through an emerald worth 5%. Each cloud refills after three seconds. Leave the pad to launch again. |
-| Oak CAPTCHA | Sneak and stand still on the court for two seconds to earn 5%. Halfway through, jump for another 5% even if you missed the first test. |
+| Goose | Catch the goose, then dodge your classmates. Punch the carrier to take it after a short grace period. Whoever holds it at the bell gets 5%. |
+| Cloud upload | Step onto gold to launch through an emerald worth 3%. Each cloud refills after three seconds. Leave the pad to launch again. |
+| Oak CAPTCHA | Sneak and stand still on the court for two seconds to earn 3%. Halfway through, jump for another 3% even if you missed the first test. |
 | Dean on a scooter | The dean lines up three charges at the current leader. Step aside once the lane appears. Anyone in its path can take the hit. |
 | Family plan | Share an oak with your partner. A cable stretched over eight blocks pulls both ends together. Odd groups have one trio. |
-| Recycle bin | Sneak to resist the suction or dive in to recover 3% once. The bin spits you back out. |
-| Ad break | Click or run into the red X to restore Wi-Fi for everyone and collect 7%. Watch its feet. The ad times out after eight seconds. |
+| Recycle bin | Sneak to resist the suction or dive in to recover 2% once. The bin spits you back out. |
+| Ad break | Click or run into the red X to restore Wi-Fi for everyone and collect 5%. Watch its feet. The ad times out after eight seconds. |
 | RKN van | Clear the red lane. The van breaks one oak at a time, turns and makes another pass. DDoS pauses and the oaks regrow. |
+| Cookie | Punch or right-click the giant cookie to kick it away. Score in any orange goal ring for 4%. The last kicker gets the credit. Follow the yellow ring for the next kickoff. |
+| Parcel pickup | Run through the center to collect a box, then follow your arrow to the delivery oak for 4%. Each player gets one order. |
+| Roach derby | Your first jump picks your lane. Land and jump again to boost your team's roach. Jumpers on the winning side get 3%. Ties pay both teams. |
+| Lecture camera | Face away from the center for the first shutter, then face the camera for an ID photo worth 3%. A bad pose sends you flying. |
+| Expulsion letter | The envelope homes in on the leader first. Punch it back to redirect it toward a distant rival. The first two returns per player earn 2% each. |
+| Autosave | Move at least six blocks from your clock for 2%. After six seconds everyone returns to their marker with their progress intact. |
+| Tech support | Each purple portal transfers you to the next oak. Take a second transfer for a one-time 3% bonus. |
+| File compressor | Sneak to shrink under the rolling pin. It crosses the courtyard twice, turning 90 degrees between passes. |
+| Noodle flood | Stand on gold for 2% when the broth boils or get launched. There are two boils. Sprint boosts pause during this event and Cloud upload. |
+| Spam button | Click the center button on green. Amber is a decoy. False starts launch you away. The first valid click earns 4%. |
 
 The van has a 40% chance to visit at 34 seconds when eligible. It skips the next multiplayer match after an appearance. The turn is signalled before the second pass. All props use vanilla displays, and the van only removes generated tree blocks inside the courtyard.
 

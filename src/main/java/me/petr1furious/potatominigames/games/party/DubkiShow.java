@@ -25,6 +25,7 @@ final class DubkiShow {
     private final DubkiEffects effects;
     private final DubkiActor actor;
     private final DubkiDamage damage;
+    private final DubkiCampusShow campus;
     private final Map<Point, List<Display>> clouds = new HashMap<>();
     private final Map<UUID, BlockDisplay> crowns = new HashMap<>();
     private Location last;
@@ -34,6 +35,7 @@ final class DubkiShow {
     DubkiShow(Plugin plugin, DubkiEffects effects, BiConsumer<Player, Location> relocate) {
         this.effects = effects;
         actor = new DubkiActor(plugin);
+        campus = new DubkiCampusShow(plugin, effects);
         damage = new DubkiDamage(effects, relocate);
     }
 
@@ -47,6 +49,7 @@ final class DubkiShow {
         var event = net.preview() == Event.RKN ? Event.RKN : net.event();
         var age = net.eventAge();
         damage.update(net, players);
+        campus.update(net, players, audience, positions, heights);
         if (event == Event.CLOUD || !clouds.isEmpty()) clouds(net);
         if (event == Event.CAPTCHA || !crowns.isEmpty()) grow(net, players, positions);
         if (event == Event.CABLE) ties(net, positions, heights);
@@ -108,7 +111,7 @@ final class DubkiShow {
             vacuum(pos, age);
             pos.setPitch((float) (Math.sin(age) * 4));
         }
-        actor.show(event, pos, stunts.facing(), stunts.dodge() >= 0, audience);
+        actor.show(event, pos, stunts.facing(), stunts.dodge() >= 0 ? 1 : 0, audience);
         last = pos;
     }
 
@@ -313,10 +316,15 @@ final class DubkiShow {
     }
 
     boolean isButton(Entity entity) {
-        return actor.isButton(entity);
+        return actor.isButton(entity) || campus.isButton(entity);
+    }
+
+    void release(Player player) {
+        campus.release(player);
     }
 
     void close(DubkiLayout layout, Collection<Player> players) {
+        campus.close();
         actor.clear();
         clouds.values().forEach(parts -> parts.forEach(Entity::remove));
         clouds.clear();

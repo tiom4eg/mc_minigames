@@ -37,6 +37,148 @@ final class DubkiModel {
         parts.add(new Part(tile, x, y, z, w, h, d, angle));
     }
 
+    static List<Part> cookie() {
+        var m = new DubkiModel();
+        m.box(BROWN_TERRACOTTA, 0, 1.11, 0, 1.96, 1.24, .43);
+        m.box(BROWN_TERRACOTTA, 0, 1.11, 0, 1.23, 1.95, .42);
+        m.box(BROWN_TERRACOTTA, 0, 1.11, 0, 1.68, 1.68, .41);
+        m.box(ORANGE_TERRACOTTA, 0, 1.11, 0, 1.81, 1.12, .46);
+        m.box(ORANGE_TERRACOTTA, 0, 1.11, 0, 1.13, 1.81, .47);
+        m.box(ORANGE_TERRACOTTA, 0, 1.11, 0, 1.53, 1.53, .48);
+        m.tilt(DARK_OAK_PLANKS, -.48, 1.42, 0, .32, .21, .51, .32);
+        m.tilt(DARK_OAK_PLANKS, .26, 1.61, 0, .27, .32, .52, -.33);
+        m.tilt(DARK_OAK_PLANKS, .54, 1.02, 0, .27, .23, .53, .18);
+        m.tilt(DARK_OAK_PLANKS, -.05, .99, 0, .22, .25, .54, -.24);
+        m.tilt(DARK_OAK_PLANKS, -.48, .71, 0, .28, .24, .55, .17);
+        m.tilt(DARK_OAK_PLANKS, .19, .53, 0, .27, .23, .56, -.43);
+        return m.parts;
+    }
+
+    static List<Part> parcel() {
+        var m = new DubkiModel();
+        m.box(OAK_PLANKS, 0, .86, 0, 2.14, 1.72, 1.86);
+        m.box(SPRUCE_PLANKS, 0, 1.58, 0, 2.18, .31, 1.9);
+        m.box(YELLOW_TERRACOTTA, 0, .89, 0, .33, 1.78, 1.97);
+        m.box(YELLOW_TERRACOTTA, 0, .9, 0, 2.22, 1.8, .35);
+        for (int s : List.of(-1, 1)) {
+            m.tilt(WHITE_CONCRETE, .62 * s, 1.07, .961 * s, .67, .41, .06, -.11 * s);
+            for (int i = 0; i < 4; i++)
+                m.box(BLACK_CONCRETE, (.44 + .11 * i) * s, 1.06, .999 * s, .05, .21, .03);
+            m.box(RED_CONCRETE, 1.12 * s, .82, .51, .06, .57, .12);
+            m.box(RED_CONCRETE, 1.12 * s, 1.03, .51, .06, .12, .33);
+        }
+        return m.parts;
+    }
+
+    static List<Part> roach(boolean red) {
+        var m = new DubkiModel();
+        var jersey = red ? RED_CONCRETE : LIGHT_BLUE_CONCRETE;
+        m.box(BROWN_TERRACOTTA, 0, .61, -.14, 1.18, .57, 1.9);
+        m.box(jersey, 0, .89, -.25, 1.19, .36, 1.37);
+        m.box(WHITE_CONCRETE, 0, 1.08, -.25, .21, .05, 1.37);
+        m.box(BLACK_TERRACOTTA, 0, .72, .87, 1.07, .79, .78);
+        for (int s : List.of(-1, 1)) {
+            m.tilt(BLACK_CONCRETE, s * .64, 1.48, .94, .088, 1.33, .1, -s * .57);
+            m.box(jersey, s, 2.03, .94, .17, .2, .19);
+            m.box(WHITE_CONCRETE, .29 * s, .98, 1.23, .48, .57, .2);
+            m.box(BLACK_CONCRETE, .24 * s, .99, 1.35, .17, .27, .08);
+            m.box(GRAY_CONCRETE, .67 * s, .78, -.71, .35, .37, 1.04);
+            m.box(ORANGE_CONCRETE, .67 * s, .78, -1.29, .26, .27, .25);
+            for (double z : List.of(-.71, -.06, .59))
+                m.tilt(BLACK_CONCRETE, s * .78, .33, z, .15, .98, .13, s * .91);
+        }
+        return m.parts;
+    }
+
+    static List<Part> camera() {
+        var m = new DubkiModel();
+        for (int s : List.of(-1, 1))
+            m.tilt(GRAY_CONCRETE, s * .55, .86, 0, .19, 1.99, .21, -s * .53);
+        m.box(BLACK_CONCRETE, 0, 1, 0, .24, 2, .26);
+        m.box(BLACK_CONCRETE, 0, 2.46, 0, 3.51, 1.92, .82);
+        m.box(GRAY_CONCRETE, 0, 2.47, 0, 3.24, 1.63, .93);
+        m.box(BLACK_CONCRETE, -.25, 2.48, 0, 1.61, 1.54, 1.12);
+        m.box(CYAN_CONCRETE, -.25, 2.48, 0, 1.31, 1.26, 1.27);
+        m.box(BLACK_CONCRETE, -.25, 2.48, 0, 1.04, .99, 1.34);
+        m.box(SEA_LANTERN, -.47, 2.71, 0, .28, .26, 1.38);
+        m.box(RED_CONCRETE, 1.15, 2.96, 0, .33, .32, 1.11);
+        m.box(SEA_LANTERN, 1.15, 2.45, 0, .64, .28, 1.08);
+        return m.parts;
+    }
+
+    static List<Part> letter() {
+        var m = new DubkiModel();
+        m.box(WHITE_CONCRETE, 0, 1.14, 0, 1.68, 1.05, .29);
+        for (int s : List.of(-1, 1)) {
+            m.tilt(RED_CONCRETE, .41 * s, 1.41, 0, .99, .11, .33, s * .54);
+            m.tilt(WHITE_CONCRETE, 1.11 * s, 1.48, 0, .93, .26, .18, s * .54);
+            m.tilt(WHITE_CONCRETE, 1.03 * s, 1.15, 0, .78, .26, .19, s * .36);
+            m.tilt(WHITE_CONCRETE, .92 * s, .89, 0, .56, .19, .2, s * .17);
+        }
+        m.tilt(RED_CONCRETE, 0, 1.13, 0, .45, .45, .37, .78);
+        m.box(YELLOW_CONCRETE, 0, 1.14, 0, .23, .23, .41);
+        return m.parts;
+    }
+
+    static List<Part> roller() {
+        var m = new DubkiModel();
+        m.box(OAK_PLANKS, 0, 1.95, 0, 33.2, 2.1, 1.14);
+        m.box(BIRCH_PLANKS, 0, 1.95, 0, 33.15, 1.57, 1.72);
+        m.box(OAK_PLANKS, 0, 1.95, 0, 33.13, 1.04, 2.1);
+        for (int s : List.of(-1, 1)) {
+            m.box(DARK_OAK_PLANKS, s * 17.51, 1.95, 0, 1.9, .7, .7);
+            m.box(RED_CONCRETE, s * 16.44, 1.95, 0, .38, 2.17, 1.23);
+            m.box(RED_CONCRETE, s * 16.44, 1.95, 0, .4, 1.23, 2.17);
+            for (int i = -3; i <= 3; i++)
+                m.tilt(ORANGE_CONCRETE, 4 * i, 1.95, s * 1.08, .52, 1.14, .09, -.41);
+        }
+        return m.parts;
+    }
+
+    static List<Part> noodles() {
+        var m = new DubkiModel();
+        m.box(WHITE_CONCRETE, 0, .36, 0, 2.17, .63, 2.17);
+        m.box(RED_CONCRETE, 0, 1.18, 0, 2.43, 1.22, 2.43);
+        m.box(WHITE_CONCRETE, 0, 1.88, 0, 2.71, .24, 2.71);
+        m.box(ORANGE_CONCRETE, 0, 2.01, 0, 2.46, .11, 2.46);
+        for (int s : List.of(-1, 1)) {
+            m.box(YELLOW_CONCRETE, 0, 1.17, s * 1.24, 1.65, .62, .085);
+            m.box(YELLOW_CONCRETE, s * 1.24, 1.17, 0, .085, .62, 1.65);
+            m.tilt(BIRCH_PLANKS, .74 + s * .26, 2.97, .02, .13, 2.86, .14, -.48 + .09 * s);
+        }
+        for (int i = 0; i < 4; i++)
+            m.tilt(
+                    YELLOW_CONCRETE,
+                    -.75 + i * .28,
+                    2.31,
+                    -.36,
+                    .18,
+                    .69,
+                    .21,
+                    i % 2 == 0 ? -.22 : .22);
+        m.tilt(YELLOW_CONCRETE, -.32, 2.66, -.36, 1.21, .17, .19, .22);
+        return m.parts;
+    }
+
+    static List<Part> button(int phase) {
+        var m = new DubkiModel();
+        m.box(BLACK_CONCRETE, 0, .22, 0, 3.28, .44, 3.28);
+        m.box(IRON_BLOCK, 0, .47, 0, 3.02, .19, 3.02);
+        m.box(GRAY_CONCRETE, 0, .59, 0, 2.82, .21, 2.82);
+        var cap =
+                switch (phase) {
+                    case 0 -> RED_CONCRETE;
+                    case 1 -> ORANGE_CONCRETE;
+                    case 2 -> LIME_CONCRETE;
+                    default -> GREEN_CONCRETE;
+                };
+        double height = phase == 3 ? .11 : .87;
+        m.box(cap, 0, .69 + height / 2, 0, 2.61, height, 2.18);
+        m.box(cap, 0, .69 + height / 2, 0, 2.17, height + .012, 2.6);
+        m.box(WHITE_CONCRETE, -.84, .7 + height, -.53, .14, .04, .74);
+        return m.parts;
+    }
+
     static List<Part> van() {
         var m = new DubkiModel();
         m.box(BLACK_CONCRETE, 0, .72, 0, 3.12, .43, 4.56);

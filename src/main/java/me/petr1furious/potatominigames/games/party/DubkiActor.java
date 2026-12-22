@@ -31,46 +31,75 @@ final class DubkiActor {
     private final Map<UUID, String> shown = new HashMap<>();
     private Location last;
     private Event kind;
-    private boolean legs;
+    private int variant;
 
     DubkiActor(Plugin plugin) {
         this.plugin = plugin;
     }
 
-    void show(Event event, Location pos, Point facing, boolean fled, Collection<Player> viewers) {
+    void show(Event event, Location pos, Point facing, int variant, Collection<Player> viewers) {
         pos.setYaw((float) Math.toDegrees(Math.atan2(-facing.x(), facing.z())));
-        if (kind != event || legs != fled) {
-            clear();
+        if (kind != event) clear();
+        if (kind == null || this.variant != variant) {
+            // Keep the same clickable entity when a button changes colour mid-click.
+            if (kind != null) {
+                pieces.forEach(Entity::remove);
+                pieces.clear();
+            }
             kind = event;
-            legs = fled;
+            this.variant = variant;
             var model =
                     switch (event) {
                         case RKN -> DubkiModel.van();
                         case DEAN -> DubkiModel.dean();
-                        case AD -> DubkiModel.ad(legs);
+                        case AD -> DubkiModel.ad(variant != 0);
                         case GOOSE -> DubkiModel.goose();
                         case BIN -> DubkiModel.bin();
+                        case COOKIE -> DubkiModel.cookie();
+                        case PARCEL -> DubkiModel.parcel();
+                        case DERBY -> DubkiModel.roach(variant == 0);
+                        case CAMERA -> DubkiModel.camera();
+                        case LETTER -> DubkiModel.letter();
+                        case PRESS -> DubkiModel.roller();
+                        case NOODLES -> DubkiModel.noodles();
+                        case BUTTON -> DubkiModel.button(variant);
                         default -> throw new IllegalArgumentException();
                     };
-            for (var part : model) pieces.add(block(pos, part, kind == Event.AD));
-            if (kind == Event.AD) {
+            boolean billboard =
+                    kind == Event.AD
+                            || kind == Event.COOKIE
+                            || kind == Event.CAMERA
+                            || kind == Event.LETTER;
+            for (var part : model) pieces.add(block(pos, part, billboard));
+            if (button == null
+                    && (kind == Event.AD
+                            || kind == Event.COOKIE
+                            || kind == Event.LETTER
+                            || kind == Event.BUTTON)) {
                 button =
                         pos.getWorld()
                                 .spawn(
                                         pos,
                                         Interaction.class,
                                         hit -> {
-                                            hit.setInteractionWidth(2.2f);
-                                            hit.setInteractionHeight(2.85f);
+                                            hit.setInteractionWidth(
+                                                    kind == Event.BUTTON ? 2.8f : 2.2f);
+                                            hit.setInteractionHeight(
+                                                    switch (kind) {
+                                                        case BUTTON -> 1.6f;
+                                                        case LETTER -> 1.85f;
+                                                        case COOKIE -> 2.2f;
+                                                        default -> 2.85f;
+                                                    });
                                             hit.setResponsive(false);
                                             hit.setPersistent(false);
                                         });
-                pieces.add(button);
             }
             if (kind == Event.RKN) {
                 for (var locale : DubkiEffects.LOCALES) plate(pos, locale);
             }
         } else if (!pos.equals(last)) for (var d : pieces) d.teleport(pos);
+        if (button != null && last != null && !pos.equals(last)) button.teleport(pos);
         last = pos;
         if (!plaques.isEmpty())
             for (var viewer : viewers) {
@@ -143,6 +172,7 @@ final class DubkiActor {
     }
 
     void clear() {
+        if (button != null) button.remove();
         button = null;
         kind = null;
         last = null;

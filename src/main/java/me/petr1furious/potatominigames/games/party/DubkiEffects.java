@@ -243,6 +243,16 @@ final class DubkiEffects {
                     case CABLE -> Sound.ENTITY_FISHING_BOBBER_THROW;
                     case DEAN -> Sound.ENTITY_VILLAGER_NO;
                     case CAPTCHA -> Sound.BLOCK_GRASS_PLACE;
+                    case COOKIE -> Sound.ENTITY_GENERIC_EAT;
+                    case PARCEL -> Sound.BLOCK_BARREL_OPEN;
+                    case DERBY -> Sound.ENTITY_HORSE_GALLOP;
+                    case CAMERA -> Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE;
+                    case LETTER -> Sound.ITEM_BOOK_PAGE_TURN;
+                    case REWIND -> Sound.BLOCK_RESPAWN_ANCHOR_CHARGE;
+                    case SUPPORT -> Sound.BLOCK_NOTE_BLOCK_BELL;
+                    case PRESS -> Sound.BLOCK_PISTON_EXTEND;
+                    case NOODLES -> Sound.BLOCK_LAVA_EXTINGUISH;
+                    case BUTTON -> Sound.BLOCK_STONE_BUTTON_CLICK_ON;
                 };
         PartySounds.play(audience, cue, .7f, 1.15f);
         switch (net.event()) {

@@ -104,11 +104,102 @@ final class DubkiHud {
                     task = tr("raid.turn");
             }
             int seconds = net.eventSeconds();
+            var campus = net.stunts.campus();
+            if (campus != null) {
+                int age = net.eventAge();
+                switch (net.event()) {
+                    case CAMERA, NOODLES -> {
+                        boolean camera = net.event() == Event.CAMERA;
+                        if (campus.photo()) task = tr(camera ? "camera.photo" : "noodles.again");
+                        int left = DubkiCampus.FLASH - age % DubkiCampus.HALF;
+                        if (left <= 0) return tr(camera ? "camera.snap" : "noodles.boil");
+                        seconds = Math.ceilDiv(left, SECOND);
+                    }
+                    case DERBY -> {
+                        if (campus.finished()) return tr("derby.end");
+                        seconds = Math.ceilDiv(DubkiCampus.FINISH - age, SECOND);
+                    }
+                    case PRESS -> {
+                        if (campus.across()) task = tr("press.again");
+                    }
+                    case REWIND -> {
+                        if (age >= DubkiCampus.UNDO) return tr("rewind.done");
+                        seconds = Math.ceilDiv(DubkiCampus.UNDO - age, SECOND);
+                    }
+                    case BUTTON -> {
+                        if (campus.pressed()) return tr("button.done");
+                        if (campus.green()) task = tr("button.go");
+                    }
+                    default -> {}
+                }
+            }
             if (net.event() == Event.CAPTCHA && net.eventAge() < DubkiStunts.JUMP)
                 seconds -= DubkiStunts.JUMP / SECOND;
             return tr("timer", task, seconds);
         }
         return tr("timer", tr(net.finale() ? "finale" : "file"), net.remaining());
+    }
+
+    static Component objective(DubkiNetwork net, UUID id, Point at, float yaw, boolean sneaking) {
+        var c = net.stunts.campus();
+        int age = net.eventAge();
+        return switch (net.event()) {
+            case COOKIE ->
+                    tr(c.kicking() ? "cookie.aim" : "cookie.next", arrow(at, yaw, c.ball()))
+                            .color(GOLD);
+            case PARCEL -> {
+                if (c.delivered(id)) yield null;
+                if (!c.carrying(id))
+                    yield tr("parcel.pick", arrow(at, yaw, Point.ORIGIN)).color(YELLOW);
+                var goal = c.address(id);
+                yield tr(
+                                "parcel.to",
+                                arrow(at, yaw, net.layout.center(goal)),
+                                name(goal).color(GREEN))
+                        .color(GOLD);
+            }
+            case DERBY -> {
+                if (c.finished()) yield null;
+                boolean red = c.side(id) < 0 ? at.x() < 0 : c.side(id) == 0;
+                var team = tr(red ? "derby.red" : "derby.blue").color(red ? RED : AQUA);
+                yield tr("derby.jump", team).color(YELLOW);
+            }
+            case CAMERA -> {
+                if (age % DubkiCampus.HALF >= DubkiCampus.FLASH) yield null;
+                yield c.posed(id) ? tr("camera.ready").color(GREEN) : tr("camera.turn").color(RED);
+            }
+            case LETTER ->
+                    id.equals(c.target())
+                            ? tr("letter.hit", arrow(at, yaw, c.mail())).color(RED)
+                            : null;
+            case REWIND ->
+                    age < DubkiCampus.UNDO && c.travelled(id, at)
+                            ? tr("rewind.far").color(GREEN)
+                            : null;
+            case SUPPORT -> c.calls(id) == 1 ? tr("support.next").color(LIGHT_PURPLE) : null;
+            case PRESS -> sneaking ? tr("press.small").color(GOLD) : null;
+            case NOODLES -> {
+                if (age % DubkiCampus.HALF >= DubkiCampus.FLASH) yield null;
+                if (net.layout.boost(at)) yield tr("noodles.safe").color(GREEN);
+                var gold =
+                        java.util.Collections.min(
+                                net.layout.boosts,
+                                java.util.Comparator.comparingDouble(at::distance2));
+                yield tr("noodles.gold", arrow(at, yaw, gold)).color(YELLOW);
+            }
+            case BUTTON -> {
+                if (c.pressed()) yield null;
+                yield c.green()
+                        ? tr("button.go").color(GREEN).decorate(TextDecoration.BOLD)
+                        : tr("button.wait", arrow(at, yaw, Point.ORIGIN))
+                                .color(c.amber() ? YELLOW : RED);
+            }
+            default -> null;
+        };
+    }
+
+    private static Component arrow(Point at, float yaw, Point to) {
+        return Component.text(ParkourGuide.direction(yaw, to.x() - at.x(), to.z() - at.z()), AQUA);
     }
 
     private static Component rate(int tenths) {

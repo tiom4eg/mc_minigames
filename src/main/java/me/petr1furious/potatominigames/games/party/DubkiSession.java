@@ -247,6 +247,8 @@ final class DubkiSession extends PartySurvivalSession {
         if (elapsed % STEP != 0) return;
         Map<UUID, Point> positions = new LinkedHashMap<>();
         Map<UUID, Double> heights = new HashMap<>();
+        boolean camera = net.event() == Event.CAMERA || net.preview() == Event.CAMERA;
+        Map<UUID, Point> looks = camera ? new HashMap<>() : Map.of();
         Map<UUID, Integer> previous = new HashMap<>();
         Set<UUID> sneaking = new HashSet<>();
         Set<UUID> sprinting = new HashSet<>();
@@ -255,6 +257,10 @@ final class DubkiSession extends PartySurvivalSession {
             var at = player.getLocation();
             positions.put(id, point(at));
             heights.put(id, at.getY() - DubkiArena.FLOOR - 1);
+            if (camera) {
+                var look = forward(player);
+                looks.put(id, new Point(look.getX(), look.getZ()));
+            }
             if (player.isSneaking()) sneaking.add(id);
             if (player.isSprinting()) sprinting.add(id);
             previous.put(id, net.progress(id));
@@ -262,7 +268,7 @@ final class DubkiSession extends PartySurvivalSession {
         var preview = net.preview();
         var event = net.event();
         boolean finale = net.finale();
-        net.step(positions, sneaking, sprinting, heights);
+        net.step(positions, sneaking, sprinting, heights, looks);
         var audience = services.session().audiencePlayers();
         if (elapsed % 20 == 0) effects.syncViewers(audience);
         effects.refresh(net);
@@ -315,6 +321,22 @@ final class DubkiSession extends PartySurvivalSession {
 
     private void motion(Player player) {
         var id = player.getUniqueId();
+        var campus = net.stunts.campus();
+        if (campus != null && campus.warp(id) != null) {
+            var from = player.getLocation();
+            var to = effects.at(campus.warp(id), .02);
+            to.setYaw(from.getYaw());
+            to.setPitch(from.getPitch());
+            world.spawnParticle(
+                    Particle.REVERSE_PORTAL, from.add(0, .8, 0), 32, .28, .53, .28, .09);
+            teleport(player, to);
+            player.playSound(
+                    player,
+                    Sound.ENTITY_ENDERMAN_TELEPORT,
+                    .72f,
+                    net.event() == Event.REWIND ? .68f : 1.48f);
+            DubkiEffects.ring(to.add(0, .26, 0), .84, 14, Color.FUCHSIA);
+        }
         var move = net.stunts.impulse(id);
         if (move == null) return;
         var event = net.event();
@@ -329,6 +351,7 @@ final class DubkiSession extends PartySurvivalSession {
             return;
         }
         player.setVelocity(impulse);
+        if (event == Event.LETTER) notice(player, tr("letter.miss").color(RED));
         var at = player.getLocation();
         switch (event) {
             case CLOUD -> {
@@ -470,6 +493,10 @@ final class DubkiSession extends PartySurvivalSession {
         var id = player.getUniqueId();
         var stunts = net.stunts;
         var event = net.event();
+        if (stunts.campus() != null) {
+            var loc = player.getLocation();
+            return DubkiHud.objective(net, id, point(loc), loc.getYaw(), player.isSneaking());
+        }
         if ((event == Event.GOOSE || event == Event.AD) && stunts.actor() != null) {
             if (id.equals(stunts.carrier())) return tr("goose.run").color(GOLD);
             var loc = player.getLocation();
@@ -581,6 +608,8 @@ final class DubkiSession extends PartySurvivalSession {
         if (!active(p)
                 || net.event() == Event.CLOUD
                 || net.preview() == Event.CLOUD
+                || net.event() == Event.NOODLES
+                || net.preview() == Event.NOODLES
                 || !p.isSprinting()
                 || !net.layout.boost(point(event.getTo()))
                 || net.layout.boost(point(event.getFrom()))) return;
@@ -596,8 +625,19 @@ final class DubkiSession extends PartySurvivalSession {
         if (show == null || !show.isButton(target)) return false;
         if (active(p)
                 && p.getLocation().distanceSquared(target.getLocation()) <= 18
-                && p.hasLineOfSight(target))
-            net.stunts.click(p.getUniqueId(), point(p.getLocation()));
+                && p.hasLineOfSight(target)
+                && net.stunts.click(p.getUniqueId(), point(p.getLocation()))) {
+            var at = target.getLocation().add(0, 1, 0);
+            world.spawnParticle(Particle.CRIT, at, 12, .21, .23, .21, .12);
+            world.playSound(
+                    at,
+                    net.event() == Event.COOKIE
+                            ? Sound.ENTITY_SLIME_JUMP
+                            : Sound.BLOCK_STONE_BUTTON_CLICK_ON,
+                    .7f,
+                    1.22f);
+            runners.get(p.getUniqueId()).inputLock = elapsed() + 3;
+        }
         return true;
     }
 
@@ -739,6 +779,7 @@ final class DubkiSession extends PartySurvivalSession {
 
     @Override
     void playerOut(Player player) {
+        if (show != null) show.release(player);
         if (player.equals(mobile)) clearHost();
         player.setCooldown(Material.FEATHER, 0);
     }

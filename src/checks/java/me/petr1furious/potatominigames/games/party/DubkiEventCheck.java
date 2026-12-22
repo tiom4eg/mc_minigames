@@ -27,22 +27,31 @@ final class DubkiEventCheck {
                     check(n.layout.pads.contains(n.target()), "Event hits a real site");
                 if (next != null && n.event() != null) {
                     check(next == n.event() && drawn.add(next), "Announced event starts once");
+                    check(
+                            tick == (10 + 12 * (drawn.size() - 1)) * SECOND,
+                            "A warning leads into a new event every twelve seconds");
+                    check(!n.finale(), "The final sprint has no competing event");
                     if (size == 1)
                         check(
-                                !Set.of(Event.PHONE, Event.COPY, Event.GROUP, Event.CABLE)
+                                !Set.of(
+                                                Event.PHONE,
+                                                Event.COPY,
+                                                Event.GROUP,
+                                                Event.CABLE,
+                                                Event.LETTER)
                                         .contains(next),
                                 "Solo events work alone");
                     if (drawn.size() == 1) openings.add(next);
                     seen.add(next);
                 }
             }
-            check(drawn.size() == 6, "Six different events in a full round");
+            check(drawn.size() == 9, "Nine different events in a full round");
         }
         check(
-                seen.size() == 22
+                seen.size() == 32
                         && seen.equals(EnumSet.allOf(Event.class))
-                        && openings.size() >= 16,
-                "Every bonus and challenge can open and all 22 events can play");
+                        && openings.size() == 21,
+                "Every classic and physical event can open and all 32 events can play");
         for (var locale : List.of(Locale.ENGLISH, Locale.forLanguageTag("ru")))
             for (var event : Event.values()) {
                 var text = DubkiHud.tr("soon", 2, DubkiHud.event(event, Site.FREE));
@@ -57,6 +66,7 @@ final class DubkiEventCheck {
         movement();
         rematches();
         DubkiStuntCheck.run();
+        DubkiCampusCheck.run();
     }
 
     private static void rematches() {
@@ -69,7 +79,7 @@ final class DubkiEventCheck {
                     switch (round % 3) {
                         case 0 -> 21;
                         case 1 -> 45;
-                        default -> 90;
+                        default -> 135;
                     };
             for (int t = 0; t < seconds * SECOND; t++) {
                 n.step(IDLE);
@@ -90,7 +100,7 @@ final class DubkiEventCheck {
     private static DubkiNetwork during(Event wanted) {
         for (int seed = 0; seed < 100; seed++) {
             var n = new DubkiNetwork(random(seed), 2);
-            while (n.time() < 70 * SECOND) {
+            while (n.time() < LIMIT) {
                 if (n.preview() == wanted) {
                     for (int i = 0; i < 2 * SECOND; i++)
                         n.step(Map.of(A, NORTH, B, wanted == Event.PHONE ? IDLE.get(B) : SOUTH));
@@ -114,11 +124,11 @@ final class DubkiEventCheck {
         check(B.equals(n.host()), "Player behind gets to share a hotspot");
         n.step(Map.of(A, new Point(1, 9), B, SOUTH));
         check(
-                n.link(A) == Site.PHONE && n.rate(A) > 20 && n.rate(B) > 0,
+                n.link(A) == Site.PHONE && n.rate(A) == 19 && n.rate(B) > 0,
                 "Signal follows the host");
         n.step(Map.of(A, n.packet(Site.NL), B, NORTH));
         check(
-                n.link(A) == Site.PHONE && n.bonus(A) == 125 && n.packet(Site.NL) == null,
+                n.link(A) == Site.PHONE && n.bonus(A) == 75 && n.packet(Site.NL) == null,
                 "A visible diamond is collectible even when the hotspot covers the oak");
         n.step(Map.of(A, SOUTH));
         check(n.host() == null && n.link(A) == Site.KZ, "Host disconnect ends sharing");
@@ -130,9 +140,9 @@ final class DubkiEventCheck {
                 "Group project reverses crowd pressure");
         n = during(Event.STIPEND);
         n.step(Map.of(A, n.packet(Site.NL), B, SOUTH));
-        check(n.bonus(A) == 250, "Double diamond");
+        check(n.bonus(A) == 150, "Double diamond");
         n.step(Map.of(A, n.packet(Site.KZ), B, NORTH));
-        check(n.bonus(A) == 400, "Double roaming");
+        check(n.bonus(A) == 300, "Double roaming");
     }
 
     private static void dorm() {
@@ -140,7 +150,7 @@ final class DubkiEventCheck {
             var n = during(e);
             var blocked = n.target();
             var other = blocked == Site.NL ? Site.KZ : Site.NL;
-            check(n.speed(blocked) == (e == Event.BAN ? 0 : -10), "Blocked or draining");
+            check(n.speed(blocked) == (e == Event.BAN ? 0 : -7), "Blocked or draining");
             check(!n.jam(other), "Gadget cannot close the last oak");
             if (e == Event.REVERSE) {
                 var id = blocked == Site.NL ? A : B;
@@ -152,7 +162,7 @@ final class DubkiEventCheck {
             check(n.rate(A) > 0 && n.rate(B) > 0, "Both duelists fit on a sole working oak");
         }
         var n = during(Event.TORRENT);
-        check(n.speed(n.target()) > 0 && n.speed(n.target()) <= 9, "Torrent halves rate");
+        check(n.speed(n.target()) > 0 && n.speed(n.target()) <= 6, "Torrent halves rate");
         n = during(Event.BLACKOUT);
         check(n.rate(A) == 0 && n.rate(B) == 0, "Kettle trips both fuses");
         for (int i = 0; i < 2 * SECOND; i++) n.step(Map.of(A, NORTH, B, SOUTH));
@@ -166,7 +176,7 @@ final class DubkiEventCheck {
         check(n.rate(A) == 0, "Standing still outside a ring is not a workout");
         var run = new Point(7.12, -5);
         n.step(Map.of(A, run, B, IDLE.get(B)), Set.of(), Set.of(A));
-        check(n.link(A) == null && n.running(A) && n.rate(A) > 20, "Running works outside Wi-Fi");
+        check(n.link(A) == null && n.running(A) && n.rate(A) == 18, "Running works outside Wi-Fi");
         n.step(Map.of(A, run, B, IDLE.get(B)), Set.of(), Set.of(A));
         check(!n.running(A) && n.rate(A) == 0, "No passive gym downloads");
         n.step(IDLE);
@@ -195,20 +205,21 @@ final class DubkiEventCheck {
         n.step(IDLE, Set.of(A), Set.of());
         check(n.rate(A) == 0, "Sneaking outside a ring doesn't download");
         n = during(Event.COPY);
+        n.step(Map.of(A, NORTH, B, SOUTH));
         int total = n.progress(A) + n.progress(B);
         int victim = n.progress(B);
         check(
                 n.copy(A, B)
-                        && n.progress(B) == victim - 100
+                        && n.progress(B) == victim - 75
                         && n.progress(A) + n.progress(B) == total,
-                "Copy transfers 2%");
+                "Copy transfers 1.5%");
         check(!n.copy(A, B) && !n.copy(A, A), "No spam or self credit");
         n = during(Event.PAPERS);
         check(n.papers().size() == 2, "A sheet on every launch pad");
         var sheet = n.papers().iterator().next();
         n.step(Map.of(A, sheet, B, sheet));
         check(
-                !n.papers().contains(sheet) && n.bonus(A) + n.bonus(B) == 250,
+                !n.papers().contains(sheet) && n.bonus(A) + n.bonus(B) == 150,
                 "Contested sheet paid once");
         for (int i = 1; i < 4 * SECOND; i++) n.step(IDLE);
         check(n.papers().size() == 2, "Second paper drop");

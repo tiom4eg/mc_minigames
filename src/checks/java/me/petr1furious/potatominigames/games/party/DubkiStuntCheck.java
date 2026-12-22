@@ -28,13 +28,43 @@ final class DubkiStuntCheck {
         var rng = new Random(65091);
         int raids = 0;
         var action =
-                Set.of(Event.DEAN, Event.CABLE, Event.BIN, Event.GOOSE, Event.CLOUD, Event.CAPTCHA);
+                Set.of(
+                        Event.DEAN,
+                        Event.CABLE,
+                        Event.BIN,
+                        Event.GOOSE,
+                        Event.CLOUD,
+                        Event.CAPTCHA,
+                        Event.COOKIE,
+                        Event.PARCEL,
+                        Event.DERBY,
+                        Event.CAMERA,
+                        Event.LETTER);
+        var additions =
+                Set.of(
+                        Event.COOKIE,
+                        Event.PARCEL,
+                        Event.DERBY,
+                        Event.CAMERA,
+                        Event.LETTER,
+                        Event.REWIND,
+                        Event.SUPPORT,
+                        Event.PRESS,
+                        Event.NOODLES,
+                        Event.BUTTON);
         for (int i = 0; i < 2000; i++) {
             var deck = Event.draw(rng, false, previous);
             check(
-                    Collections.disjoint(deck, previous) && Set.copyOf(deck).size() == 6,
+                    Collections.disjoint(deck, previous) && Set.copyOf(deck).size() == 9,
                     "No stale material in a rematch");
-            for (int t : List.of(0, 3)) {
+            for (int t : List.of(0, 3, 6)) {
+                check(
+                        !Collections.disjoint(deck.subList(t, t + 3), additions),
+                        "A new mechanic in each act");
+                if (t > 0)
+                    check(
+                            deck.get(t - 1) != Event.AD || deck.get(t) != Event.GOOSE,
+                            "Space out consecutive chases");
                 check(
                         action.contains(deck.get(t)) != action.contains(deck.get(t + 1)),
                         "One physical set piece and one ordinary event before each disruption");
@@ -54,10 +84,10 @@ final class DubkiStuntCheck {
         check(raids > 480 && raids < 640, "An occasional visit, not every other round");
     }
 
-    private static DubkiNetwork preview(Event wanted, int size) {
+    static DubkiNetwork preview(Event wanted, int size) {
         for (int seed = 0; seed < 100; seed++) {
             var n = new DubkiNetwork(new Random(seed * 10007L), size);
-            for (int i = 0; i < 70 * SECOND; i++) {
+            for (int i = 0; i < LIMIT; i++) {
                 n.step(IDLE);
                 if (n.preview() == wanted) return n;
             }
@@ -65,7 +95,7 @@ final class DubkiStuntCheck {
         throw new AssertionError("No preview for " + wanted);
     }
 
-    private static DubkiNetwork start(Event wanted, Map<UUID, Point> players) {
+    static DubkiNetwork start(Event wanted, Map<UUID, Point> players) {
         var n = preview(wanted, players.size());
         for (int i = 0; i < 2 * SECOND; i++) n.step(players);
         check(n.event() == wanted, "Event starts on cue");
@@ -165,7 +195,7 @@ final class DubkiStuntCheck {
             n.step(Map.of(A, pos, B, pos));
         }
         check(
-                s.actor() == null && s.award(A) + s.award(B) == 350 && n.speed(Site.NL) > 0,
+                s.actor() == null && s.award(A) + s.award(B) == 250 && n.speed(Site.NL) > 0,
                 "One skip, one prize, immediate restoration");
         n.step(Map.of(A, NORTH, B, SOUTH));
         check(s.award(A) + s.award(B) == 0 && n.rate(A) > 0, "The ad stays gone");
@@ -183,7 +213,7 @@ final class DubkiStuntCheck {
         check(s.actor() != null, "A click cannot carry into the next sample");
         check(s.click(A, chase), "Second click accepted");
         n.step(Map.of(A, chase, B, NORTH));
-        check(s.award(A) == 350 && !s.click(A, chase), "Only the visible button pays");
+        check(s.award(A) == 250 && !s.click(A, chase), "Only the visible button pays");
         n = start(Event.GOOSE, IDLE);
         s = n.stunts;
         n.step(Map.of(A, s.actor(), B, SOUTH));
@@ -194,7 +224,7 @@ final class DubkiStuntCheck {
         int before = n.progress(B);
         n.step(IDLE);
         check(
-                n.progress(B) == before + 350 && s.award(A) == 0,
+                n.progress(B) == before + 250 && s.award(A) == 0,
                 "Only the final holder gets the paper back");
         n.step(IDLE);
         check(s.carrier() == null && s.actor() == null && !s.steal(A, B), "No stale goose");
@@ -245,7 +275,7 @@ final class DubkiStuntCheck {
                 "Gold launches, ground contact alone is insufficient");
         n.step(players, Set.of(), Set.of(), Map.of(A, 3.8, B, 3.8));
         check(
-                n.stunts.award(A) + n.stunts.award(B) == 250 && !n.stunts.clouds().contains(pad),
+                n.stunts.award(A) + n.stunts.award(B) == 150 && !n.stunts.clouds().contains(pad),
                 "One mid-air prize per cloud");
         for (int i = 0; i < 18; i++) {
             n.step(players);
@@ -262,15 +292,15 @@ final class DubkiStuntCheck {
         check(n.stunts.growth(A) == 1, "A push uproots the sapling");
         for (int t = 0; t < 12; t++) n.step(IDLE, Set.of(A), Set.of());
         check(!n.stunts.rooted(B), "No passive bonus");
-        check(n.stunts.rooted(A) && n.progress(A) == before + 250, "A still crouch grows an oak");
+        check(n.stunts.rooted(A) && n.progress(A) == before + 150, "A still crouch grows an oak");
         for (int t = 0; t < 5; t++) n.step(IDLE, Set.of(A), Set.of());
-        check(n.progress(A) == before + 250, "The second half never rewards holding Shift");
+        check(n.progress(A) == before + 150, "The second half never rewards holding Shift");
         n.step(IDLE, Set.of(), Set.of(), Map.of(A, 1.1));
-        check(n.stunts.award(A) == 250 && !n.stunts.rooted(A), "Now even oaks have to jump");
+        check(n.stunts.award(A) == 150 && !n.stunts.rooted(A), "Now even oaks have to jump");
         n.step(IDLE);
         n.step(IDLE, Set.of(), Set.of(), Map.of(A, 1.1, B, 1.1));
         check(
-                n.stunts.award(A) == 0 && n.stunts.award(B) == 250,
+                n.stunts.award(A) == 0 && n.stunts.award(B) == 150,
                 "One jump bonus, even if you missed the first test");
     }
 
@@ -282,7 +312,7 @@ final class DubkiStuntCheck {
                 "Sneaking anchors against the bin");
         n.step(Map.of(A, MID, B, SOUTH));
         check(
-                n.stunts.impulse(A).up() > .5 && n.stunts.award(A) == 150,
+                n.stunts.impulse(A).up() > .5 && n.stunts.award(A) == 100,
                 "Recover the file and get spat out");
         for (int i = 0; i < 20; i++) {
             n.step(Map.of(A, MID, B, SOUTH));

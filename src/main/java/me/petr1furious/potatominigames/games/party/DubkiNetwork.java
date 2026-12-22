@@ -6,11 +6,13 @@ import java.util.*;
 final class DubkiNetwork {
     static final int STEP = 4;
     static final int SECOND = 20 / STEP;
-    static final int LIMIT = 90 * SECOND;
+    static final int LIMIT = 135 * SECOND;
+    static final int FINALE = 18 * SECOND;
+    static final int COPY_AMOUNT = 75;
     static final int COMPLETE = 5000;
-    static final int BURST = 125;
-    static final int ROAMING_BURST = 200;
-    static final int PAPER_BURST = 250;
+    static final int BURST = 75;
+    static final int ROAMING_BURST = 150;
+    static final int PAPER_BURST = 150;
     static final int ROAMING_WINDOW = 6 * SECOND;
     static final int SLIPPER_DELAY = 8;
     static final double SLIPPER_RADIUS = 2.2;
@@ -89,7 +91,17 @@ final class DubkiNetwork {
         CABLE(8),
         BIN(8),
         AD(8),
-        RKN(10);
+        RKN(10),
+        COOKIE(8),
+        PARCEL(8),
+        DERBY(8),
+        CAMERA(8),
+        LETTER(8),
+        REWIND(8),
+        SUPPORT(8),
+        PRESS(8),
+        NOODLES(8),
+        BUTTON(8);
         final int duration;
 
         Event(int seconds) {
@@ -97,37 +109,39 @@ final class DubkiNetwork {
         }
 
         static List<Event> draw(Random random, boolean solo, Set<Event> recent) {
-            var bonuses = new ArrayList<>(List.of(PREMIUM, STIPEND, GYM));
-            var challenges = new ArrayList<>(List.of(PAPERS, LIBRARY, BASS, SLIPPERS));
-            var prizes = new ArrayList<>(List.of(GOOSE, CLOUD, CAPTCHA));
-            var hazards = new ArrayList<>(List.of(DEAN, BIN));
+            var classics =
+                    new ArrayList<>(
+                            List.of(PREMIUM, STIPEND, GYM, PAPERS, LIBRARY, BASS, SLIPPERS));
+            var stunts = new ArrayList<>(List.of(GOOSE, CLOUD, CAPTCHA, DEAN, BIN));
+            var contests = new ArrayList<>(List.of(COOKIE, PARCEL, DERBY, CAMERA));
             var failures = new ArrayList<>(List.of(BAN, TORRENT, BLACKOUT, REVERSE, AD));
+            var surprises = new ArrayList<>(List.of(REWIND, SUPPORT, PRESS, NOODLES, BUTTON));
             if (!solo) {
-                bonuses.add(PHONE);
-                bonuses.add(GROUP);
-                challenges.add(COPY);
-                hazards.add(CABLE);
+                classics.addAll(List.of(PHONE, GROUP, COPY));
+                stunts.add(CABLE);
+                contests.add(LETTER);
             }
-            for (var pool : List.of(bonuses, challenges, prizes, hazards, failures)) {
+            for (var pool : List.of(classics, stunts, contests, failures, surprises)) {
                 if (!solo) pool.removeAll(recent);
                 Collections.shuffle(pool, random);
             }
-            var deck = new ArrayList<Event>();
-            // Pair a physical event with a simpler rule in each half. Keep the chases apart.
-            boolean prizeFirst = random.nextBoolean();
+            // Each act pairs a simple rule with a contest, then throws in a disruption.
+            // Put the two returning set pieces in different acts and leave room for the van.
+            var deck = new ArrayList<Event>(9);
             boolean raid = (solo || !recent.contains(RKN)) && random.nextInt(5) < 2;
-            for (int i = 0; i < 2; i++) {
-                boolean prize = (i == 0) == prizeFirst;
-                Event bonus = (prize ? prizes : bonuses).getFirst();
-                Event challenge = (prize ? challenges : hazards).getFirst();
-                boolean bonusFirst = random.nextBoolean();
-                deck.add(bonusFirst ? bonus : challenge);
-                deck.add(bonusFirst ? challenge : bonus);
-                // The van needs a full ten seconds before the next warning, so it never
-                // occupies the slot immediately before double speed.
-                Event failure = raid && i == 0 ? RKN : failures.get(i);
-                if (bonus == GOOSE && failure == AD) failure = failures.get(2);
-                deck.add(failure);
+            int failureAct = raid ? 0 : random.nextInt(3);
+            int stuntAct = (failureAct + 1 + random.nextInt(2)) % 3;
+            for (int i = 0; i < 3; i++) {
+                Event classic = classics.get(i);
+                Event action = i == stuntAct ? stunts.getFirst() : contests.removeFirst();
+                boolean chase = action == GOOSE && !deck.isEmpty() && deck.getLast() == AD;
+                boolean first = !chase && random.nextBoolean();
+                deck.add(first ? action : classic);
+                deck.add(first ? classic : action);
+                deck.add(
+                        i != failureAct
+                                ? surprises.removeFirst()
+                                : raid ? RKN : failures.getFirst());
             }
             return List.copyOf(deck);
         }
@@ -226,10 +240,19 @@ final class DubkiNetwork {
             Set<UUID> sneaking,
             Set<UUID> sprinting,
             Map<UUID, Double> heights) {
+        step(players, sneaking, sprinting, heights, Map.of());
+    }
+
+    void step(
+            Map<UUID, Point> players,
+            Set<UUID> sneaking,
+            Set<UUID> sprinting,
+            Map<UUID, Double> heights,
+            Map<UUID, Point> looks) {
         if (done) return;
         time++;
         advanceEvents(players);
-        stunts.step(this, players, sneaking, heights, random);
+        stunts.step(this, players, sneaking, heights, looks, random);
         if (event == Event.AD && stunts.actor() == null)
             expires = Math.min(expires, time + SECOND + 1);
         this.sneaking = event == Event.LIBRARY ? Set.copyOf(sneaking) : Set.of();
@@ -276,7 +299,8 @@ final class DubkiNetwork {
         if (eventIndex >= deck.size()) return;
         if (time == nextEvent - 2 * SECOND) {
             preview = deck.get(eventIndex);
-            if (preview == Event.PHONE && players.size() < 2) preview = Event.PREMIUM;
+            if (players.size() < 2 && (preview == Event.PHONE || preview == Event.LETTER))
+                preview = Event.PREMIUM;
             if (preview == Event.PREMIUM) target = Site.HUB;
             else if (preview == Event.BAN || preview == Event.TORRENT || preview == Event.REVERSE)
                 target = layout.oaks.get(random.nextInt(layout.oaks.size()));
@@ -323,7 +347,9 @@ final class DubkiNetwork {
             pickups.put(
                     winner, new Pickup(site, time, event == Event.STIPEND ? 2 * amount : amount));
             router.packet = null;
-            router.nextPacket = time + 12;
+            // At two players each runner can farm a private oak. Larger groups
+            // need a faster refill to keep a contested ring worth visiting.
+            router.nextPacket = time + (rosterSize <= 2 ? 14 : rosterSize <= 5 ? 12 : 10);
         }
     }
 
@@ -372,8 +398,8 @@ final class DubkiNetwork {
                 || event != Event.COPY
                 || attacker.equals(victim)
                 || time < copyReady.getOrDefault(attacker, 0)
-                || progress(victim) < 100) return false;
-        int amount = Math.min(100, COMPLETE - progress(attacker));
+                || progress(victim) < COPY_AMOUNT) return false;
+        int amount = Math.min(COPY_AMOUNT, COMPLETE - progress(attacker));
         progress.put(attacker, progress(attacker) + amount);
         progress.put(victim, progress(victim) - amount);
         copyReady.put(attacker, time + 2 * SECOND);
@@ -484,7 +510,8 @@ final class DubkiNetwork {
                     case REVERSE -> -10;
                     case SLOW -> base / 2;
                 };
-        return finale() ? speed * 2 : speed;
+        int rate = courseRate(speed);
+        return finale() ? rate * 2 : rate;
     }
 
     /** Relative signal bars. Ties and the final double-speed window preserve the ranking. */
@@ -502,9 +529,14 @@ final class DubkiNetwork {
         return faster == 1 && slower > 1 ? 3 : 2;
     }
 
+    // A course paper is 50% larger. Round once to keep the HUD and payouts identical.
+    private static int courseRate(int speed) {
+        return Math.round(speed * 2 / 3f);
+    }
+
     int rate(UUID id) {
-        if (running(id)) return 27;
-        if (id.equals(host)) return Math.min(30, 14 + 4 * (load(Site.PHONE) - 1));
+        if (running(id)) return courseRate(27);
+        if (id.equals(host)) return courseRate(Math.min(30, 14 + 4 * (load(Site.PHONE) - 1)));
         var site = link(id);
         return site == null ? 0 : speed(site) * (sneaking.contains(id) ? 2 : 1);
     }
@@ -625,7 +657,7 @@ final class DubkiNetwork {
     }
 
     boolean finale() {
-        return time >= 78 * SECOND;
+        return time >= LIMIT - FINALE;
     }
 
     boolean done() {
