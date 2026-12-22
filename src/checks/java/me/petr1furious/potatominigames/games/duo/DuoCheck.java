@@ -53,6 +53,22 @@ public final class DuoCheck {
                     icons.add(game.icon(mode)) && game.icon(mode) != game.icon(),
                     "Distinct icon " + mode);
             var round = (DuoSession) game.createSession(null, mode);
+            if (mode.equals("mechanic")) {
+                require(
+                        !round.timedOut(0)
+                                && !round.timedOut(480 * 20L)
+                                && !round.timedOut(3600 * 20L)
+                                && round.roundProgress() == 0f,
+                        "Mechanic tracks tasks without a deadline");
+            } else {
+                long limit = round.durationSeconds() * 20L;
+                require(
+                        limit > 0
+                                && !round.timedOut(limit - 1)
+                                && round.timedOut(limit)
+                                && round.roundProgress() == 1f,
+                        "Keep the countdown and exact deadline for " + mode);
+            }
             require(
                     round.title.equals(
                             I18n.tr("duo.menu.title." + mode)

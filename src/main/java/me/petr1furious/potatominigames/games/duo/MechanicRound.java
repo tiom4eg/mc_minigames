@@ -3,9 +3,7 @@ package me.petr1furious.potatominigames.games.duo;
 import java.util.*;
 
 final class MechanicRound {
-    private static final List<Integer> STAGE_MINUTES = List.of(1, 2, 3, 2);
     static final int PANELS = 7;
-    static final int SECONDS = 60 * STAGE_MINUTES.stream().mapToInt(Integer::intValue).sum();
     static final int UNDO = 9, HELP = 10, SUBMIT = 11;
 
     enum Action {
@@ -38,13 +36,6 @@ final class MechanicRound {
         deck.add(List.of(MechanicPanel.create(MechanicPanel.Kind.REACTOR, random)));
     }
 
-    static int[] raceScores(List<MechanicRound> rounds) {
-        int maxMisses = rounds.stream().mapToInt(MechanicRound::misses).max().orElse(0);
-        return rounds.stream()
-                .mapToInt(round -> round.solved * (maxMisses + 1) + maxMisses - round.misses)
-                .toArray();
-    }
-
     int solved() {
         return solved;
     }
@@ -63,10 +54,6 @@ final class MechanicRound {
 
     int stage() {
         return solved / 2 + 1;
-    }
-
-    int suggestedMinutes() {
-        return STAGE_MINUTES.get(stage() - 1);
     }
 
     int step() {

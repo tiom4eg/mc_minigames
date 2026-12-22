@@ -32,6 +32,7 @@ import java.util.logging.Level;
 
 /** Shared arena lifecycle for the five Arcade team queues. */
 abstract class DuoSession implements GameSession, Listener {
+    static final int UNTIMED = 0;
     private List<UUID> roster = List.of();
     private List<List<UUID>> teams = List.of();
     private List<TeamColor> colors = List.of();
@@ -150,6 +151,10 @@ abstract class DuoSession implements GameSession, Listener {
 
     abstract Component scoreLine();
 
+    List<Component> resultLines(Component outcome) {
+        return List.of(outcome, scoreLine());
+    }
+
     void preparePlayer(Player p) {}
 
     void beginPlay() {}
@@ -166,6 +171,16 @@ abstract class DuoSession implements GameSession, Listener {
 
     final long remainingRoundTicks() {
         return Math.max(0, durationSeconds() * 20L - elapsed());
+    }
+
+    final boolean timedOut(long playedTicks) {
+        int limit = durationSeconds();
+        return limit != UNTIMED && playedTicks >= limit * 20L;
+    }
+
+    float roundProgress() {
+        int limit = durationSeconds();
+        return limit == UNTIMED ? 1f : (float) remainingRoundTicks() / (limit * 20L);
     }
 
     final boolean playing() {
@@ -312,7 +327,7 @@ abstract class DuoSession implements GameSession, Listener {
             }
             playTick(elapsed());
             if (stopped) return;
-            if (remainingRoundTicks() == 0) {
+            if (timedOut(elapsed())) {
                 finish(winners());
                 return;
             }
@@ -331,10 +346,7 @@ abstract class DuoSession implements GameSession, Listener {
         Component line =
                 playing() ? status() : I18n.tr("duo.menu.countdown", (countdown - clock) / 20);
         bar.name(title.append(Component.space()).append(line.colorIfAbsent(NamedTextColor.WHITE)));
-        bar.progress(
-                playing()
-                        ? (float) remainingRoundTicks() / (durationSeconds() * 20)
-                        : 1f - (float) clock / countdown);
+        bar.progress(playing() ? roundProgress() : 1f - (float) clock / countdown);
         for (Player p : services.session().audiencePlayers())
             services.sidebar().update(p, title, sidebarLines(p, line));
     }
@@ -348,7 +360,7 @@ abstract class DuoSession implements GameSession, Listener {
         else if (winners.size() == 1)
             outcome = I18n.tr("duo.menu.winner", names.get(winners.getFirst()));
         else outcome = I18n.tr("duo.menu.team_win", teamNames(side(winners.getFirst())));
-        results = List.of(outcome, scoreLine());
+        results = resultLines(outcome);
         for (UUID winner : winners) services.award("duo", winner, 3);
         services.session().finishGame(winners.size() == 1 ? winners.getFirst() : null);
     }

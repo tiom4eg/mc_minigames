@@ -270,9 +270,6 @@ public final class MechanicCheck {
             check(
                     side == (first + game.solved()) % 2 && game.stage() == game.solved() / 2 + 1,
                     "role and stage");
-            check(
-                    game.suggestedMinutes() == List.of(1, 2, 3, 2).get(game.stage() - 1),
-                    "stage pace");
             if (game.step() == 1)
                 check(
                         kinds.add(kind)
@@ -316,8 +313,7 @@ public final class MechanicCheck {
             check(
                     saved.equals(List.of(panel.view(true), panel.view(false))),
                     "failed check preserves settings");
-            var scores = raceScores(List.of(game, rival));
-            check(scores[0] < scores[1], "errors break ties");
+            check(rival.misses() == 0, "errors stay with the pair");
             tick = now + 20;
             check(
                     game.press(side, UNDO, tick) == EDIT
@@ -328,6 +324,8 @@ public final class MechanicCheck {
             usedMechanic = false;
             usedDispatcher = false;
             int solved = game.solved();
+            // Take a long break partway through, then finish the same set of panels.
+            if (solved == 3 && game.step() == 1) tick += 8 * 60 * 20L;
             boolean lastStep = game.step() == kind.steps;
             solve();
             check(usedMechanic && usedDispatcher && panel.correct(), "joint solution " + kind);
@@ -340,18 +338,23 @@ public final class MechanicCheck {
             check(game.solved() == solved + (lastStep ? 1 : 0), "only finished panels count");
             tick += 10;
         }
-        var idle = new MechanicRound(new Random(1234));
         check(
-                raceScores(List.of(game, idle))[0] > raceScores(List.of(game, idle))[1],
-                "progress beats misses");
-        check(kinds.size() == 7 && game.solved() == 7 && tick < SECONDS * 20L, "full race");
+                kinds.size() == 7 && game.solved() == 7 && tick > 480 * 20L,
+                "finish past eight minutes");
+        check(rival.won() && game.won(), "mistakes never stop a pair from finishing");
         return kinds.toString();
     }
 
     public static void main(String[] args) {
         var seen = EnumSet.noneOf(MechanicPanel.Kind.class);
         var decks = new HashSet<String>();
-        check(PANELS == 7 && SECONDS == 480, "one eight-minute clock");
+        check(PANELS == 7, "seven tasks");
+        for (var locale : List.of(Locale.ENGLISH, Locale.forLanguageTag("ru"))) {
+            for (var sample : Map.of(0L, "00:00", 481L, "08:01", 3723L, "1:02:03").entrySet()) {
+                var time = I18n.plain(MechanicSession.finalTime(sample.getKey() * 20 + 19), locale);
+                check(time.endsWith(sample.getValue()), "finish time for " + locale + " " + time);
+            }
+        }
         for (int seed = 0; seed < 100; seed++) decks.add(new MechanicCheck(seed).play(seen));
         check(seen.size() == 13 && decks.size() > 85, "all tasks and replay variety");
         for (var kind : seen)

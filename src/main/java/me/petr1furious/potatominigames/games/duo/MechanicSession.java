@@ -1,6 +1,7 @@
 package me.petr1furious.potatominigames.games.duo;
 
 import me.petr1furious.potatominigames.core.game.SessionServices;
+import me.petr1furious.potatominigames.core.text.TimeFormat;
 import me.petr1furious.potatominigames.i18n.I18n;
 
 import net.kyori.adventure.text.Component;
@@ -73,7 +74,13 @@ final class MechanicSession extends DuoSession {
 
     @Override
     int durationSeconds() {
-        return MechanicRound.SECONDS;
+        return UNTIMED;
+    }
+
+    @Override
+    float roundProgress() {
+        int best = stations.stream().mapToInt(s -> s.round.solved()).max().orElse(0);
+        return (float) best / MechanicRound.PANELS;
     }
 
     private static Component tr(String key, Object... args) {
@@ -90,39 +97,38 @@ final class MechanicSession extends DuoSession {
     }
 
     private Component pairStatus(Station station) {
-        return tr(
-                "status",
-                station.round.solved(),
-                MechanicRound.PANELS,
-                (remainingRoundTicks() + 19) / 20);
+        return tr("status", station.round.solved(), MechanicRound.PANELS);
     }
 
     @Override
     Component status() {
-        if (teamCount() > 1)
-            return tr("race.status", progress(), (remainingRoundTicks() + 19) / 20);
+        if (teamCount() > 1) return tr("race.status", progress());
         return pairStatus(stations.getFirst());
+    }
+
+    static Component finalTime(long playedTicks) {
+        return tr("time", Component.text(TimeFormat.clock(playedTicks / 20), NamedTextColor.GOLD));
+    }
+
+    @Override
+    List<Component> resultLines(Component outcome) {
+        return List.of(outcome, finalTime(elapsed()), scoreLine());
     }
 
     @Override
     Component scoreLine() {
-        long seconds = (elapsed() + 19) / 20;
         if (teamCount() > 1) {
             int[] misses = stations.stream().mapToInt(s -> s.round.misses()).toArray();
-            return tr("race.score", progress(), standings(misses), seconds);
+            return tr("race.score", progress(), standings(misses));
         }
         var round = stations.getFirst().round;
-        return tr("result", round.solved(), MechanicRound.PANELS, round.misses(), seconds);
+        return tr("result", round.solved(), MechanicRound.PANELS, round.misses());
     }
 
     @Override
     List<UUID> winners() {
-        if (teamCount() > 1) {
-            var rounds = stations.stream().map(Station::round).toList();
-            return leaders(MechanicRound.raceScores(rounds));
-        }
-        Station first = stations.getFirst();
-        return first.round.won() ? first.pair : List.of();
+        for (var station : stations) if (station.round.won()) return station.pair;
+        return List.of();
     }
 
     @Override
@@ -167,8 +173,6 @@ final class MechanicSession extends DuoSession {
                             .color(NamedTextColor.GOLD)
                             .append(Component.text(" • "))
                             .append(role(mechanic)));
-            if (round.solved() % 2 == 0)
-                p.sendMessage(tr("pace", round.suggestedMinutes()).color(NamedTextColor.GRAY));
             p.sendMessage(help(round.panel(), mechanic));
         }
     }
